@@ -2061,6 +2061,7 @@ function vinCheck() {
   const d = vinDecode(v), el = $('suVinInfo');
   if (!v) { el.textContent = 'Optional, but it lets the app recognise this car for certain.'; el.style.color = ''; return; }
   if (!d) { el.textContent = v.length + ' of 17 characters.'; el.style.color = '#FFB86B'; return; }
+  if (!d.make && !d.check) { el.textContent = 'Unusual VIN: the maker code ' + v.slice(0, 3) + ' isn’t one we know. Please double-check it against the plate.'; el.style.color = '#FFB86B'; return; }
   el.textContent = [d.make || 'Maker not in our list', d.year ? 'model year ' + d.year + ' (likely)' : '', d.check ? 'check digit correct' : ''].filter(Boolean).join(' · ');
   el.style.color = '#6FE39A';
 }
@@ -2081,7 +2082,18 @@ $('suPhotoFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const r = await shrink(f, 900); SET.photo = r.blob; $('suPhotoImg').src = URL.createObjectURL(r.blob); $('suPhotoImg').classList.remove('hidden');
   // read the number plate from the photo, if one is visible
-  $('suRegoInfo').textContent = 'Looking for the number plate in the photo…'; $('suRegoCands').innerHTML = '';
+  $('suRegoInfo').textContent = 'Reading the number plate…'; $('suRegoCands').innerHTML = '';
+  try {
+    const ai = await aiRead((await shrink(f, 1600)).blob);
+    if (ai.registration) {
+      $('suRego').value = ai.registration;
+      $('suRegoInfo').textContent = 'Read by the AI reader' + (ai.registration_state ? ' (' + ai.registration_state + ')' : '') + '. Please check it.' + (ai.notes ? ' ' + ai.notes : '');
+      if (ai.make && !$('suName').value.trim().replace(/^New car.*/, '')) $('suName').value = [ai.make, ai.model].filter(Boolean).join(' ');
+      return;
+    }
+    $('suRegoInfo').textContent = 'The AI reader found no number plate in this photo' + (ai.notes ? ': ' + ai.notes : '.') + ' Type it in, or try a closer photo.';
+    return;
+  } catch (err) { $('suRegoInfo').textContent = 'AI reader unavailable (' + (err.message || err) + '); trying the basic reader…'; }
   try {
     const big = await shrink(f, 2000), text = await ocrCanvas(big.canvas, ['11', '6']);
     const c = regoCandidates(text);
@@ -2121,6 +2133,13 @@ async function ocrCanvas(canvas, psms) {
   await worker.terminate();
   return text;
 }
+/* The AI reader on our server: sends one photo, gets back the VIN, number plate, make and model. */
+const blobToB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+async function aiRead(blob) {
+  const { data, error } = await SB.functions.invoke('read-car-photo', { body: { image: await blobToB64(blob), media_type: 'image/jpeg' } });
+  if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch {} throw new Error(m); }
+  return data;
+}
 let OCR = null;
 function loadOcr() {
   if (OCR) return OCR;
@@ -2129,9 +2148,21 @@ function loadOcr() {
 }
 $('suPlateFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const big = await shrink(f, 1800); SET.plate = (await shrink(f, 1200)).blob;
+  const big = await shrink(f, 1800); SET.plate = (await shrink(f, 1600)).blob;
   $('suPlateImg').src = URL.createObjectURL(SET.plate); $('suPlateImg').classList.remove('hidden');
-  $('suOcr').textContent = 'Reading the VIN from the photo… (the first time takes a moment)'; $('suCands').innerHTML = '';
+  $('suOcr').textContent = 'Reading the VIN…'; $('suCands').innerHTML = '';
+  try {
+    const ai = await aiRead(SET.plate);
+    if (ai.vin) {
+      $('suVin').value = ai.vin; vinCheck();
+      $('suOcr').textContent = 'Read by the AI reader (' + (ai.vin_confidence || 'unrated') + ' confidence)' + (ai.build_date ? ', built ' + ai.build_date : '') + '. Please check it against the plate.' + (ai.notes ? ' ' + ai.notes : '');
+      if (ai.registration && !$('suRego').value) $('suRego').value = ai.registration;
+      if (ai.make && /^New car/.test($('suName').value)) $('suName').value = [ai.make, ai.model].filter(Boolean).join(' ');
+      return;
+    }
+    $('suOcr').textContent = 'The AI reader couldn’t find a VIN in this photo' + (ai.notes ? ': ' + ai.notes : '.') + ' Try closer, straight on, without glare, or type it in.';
+    return;
+  } catch (err) { $('suOcr').textContent = 'AI reader unavailable (' + (err.message || err) + '); trying the basic reader…'; }
   try {
     // grey and stretch the contrast: plates are often low-contrast stamped metal
     const g = big.canvas.getContext('2d'), im = g.getImageData(0, 0, big.canvas.width, big.canvas.height), px = im.data;
