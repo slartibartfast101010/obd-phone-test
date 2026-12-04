@@ -2574,7 +2574,10 @@ $('photoFile').onchange = e => {
   img.src = URL.createObjectURL(f);
 };
 $('drop').querySelector('h2').textContent = 'Add a drive';
-async function startDesk() {
+/* Runs one at a time: two overlapping starts (page load and a sign-in event) once created the default car twice. */
+let deskRun = Promise.resolve();
+function startDesk() { deskRun = deskRun.then(startDeskNow, startDeskNow); return deskRun; }
+async function startDeskNow() {
   STORE = USER ? ServerStore : LocalStore;
   FLEETS = [];
   if (USER) { try { FLEETS = sbErr(await SB.from('fleet_members').select('fleet_id, role, fleets(name)').eq('user_id', USER.id)).map(m => ({ fleet_id: m.fleet_id, role: m.role, name: m.fleets ? m.fleets.name : '' })); } catch {} }
