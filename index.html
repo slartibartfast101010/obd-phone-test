@@ -260,9 +260,9 @@ label.sel { display: flex; align-items: center; gap: 10px; font-size: 14px; flex
 
 <div id="carsSheet" class="overlay hidden"><div class="sheet">
   <h3>Set up a car</h3>
-  <p class="muted">Choose the car. A car you haven’t recorded yet appears here once you connect to it: the app adds it by itself.</p>
+  <p class="muted">Choose the car. A car you haven’t recorded yet is added by itself when you connect to it, or add it here with + New car.</p>
   <div id="carList2"></div>
-  <div class="btns" style="margin-top:12px"><button id="carsClose">Close</button></div>
+  <div class="btns" style="margin-top:12px"><button id="carsNew">+ New car</button><button id="carsClose">Close</button></div>
 </div></div>
 <div id="whichCar" class="overlay hidden"><div class="sheet">
   <h3>Which car is this?</h3>
@@ -1980,7 +1980,8 @@ async function identifyCar() {
   let car = id.vin && SRV_CARS.find(c => c.vin === id.vin), how = 'recognised by VIN';
   if (!car) { const m = SRV_CARS.filter(c => sameEngine(c.details && c.details.fingerprint, id.fp) && (!c.vin || !id.vin)); if (m.length === 1) { car = m[0]; how = 'recognised by its engine'; } }
   if (car) return useCarForDrive(car, how);
-  const unknownOld = SRV_CARS.filter(c => !c.vin && !(c.details && c.details.fingerprint));
+  // cars never fingerprinted (set up by hand, or from before): ask, unless the car reported a VIN that rules them out
+  const unknownOld = SRV_CARS.filter(c => !(c.details && c.details.fingerprint) && !(id.vin && c.vin && c.vin !== id.vin));
   if (unknownOld.length) { IDENT.state = 'asking'; askWhichCar(unknownOld); return; }
   return newCarForDrive();
 }
@@ -2044,6 +2045,13 @@ $('btnSetupTop').onclick = async () => {
   await loadCars(); $('carsSheet').classList.remove('hidden');
 };
 $('carsClose').onclick = () => $('carsSheet').classList.add('hidden');
+/* Set a car up before ever connecting to it: at first connect it's matched by VIN, or you're asked once. */
+$('carsNew').onclick = async () => {
+  if (!USER) return;
+  const r = await SB.from('cars').insert({ name: 'New car · ' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }), profile: 'petrol', fleet_id: MY_FLEETS[0] || null, details: { needsSetup: true } }).select('*').single();
+  if (r.error) { showMsg('Couldn’t add the car: ' + r.error.message, 'err'); return; }
+  $('carsSheet').classList.add('hidden'); await loadCars(); openSetup(r.data);
+};
 
 const SET = { car: null, photo: null, plate: null };
 async function openSetup(car) {
