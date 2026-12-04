@@ -566,7 +566,9 @@ const propStr = c => ['read', 'write', 'writeWithoutResponse', 'notify', 'indica
 class BleTransport {
   get label() { return 'Bluetooth LE'; }
   async open() {
-    this.device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SERVICES });
+    const slow = setTimeout(() => showMsg('Still waiting for the Bluetooth device list after 20 s. If none appeared: check Bluefy has Bluetooth permission, and that the adapter isn’t connected to the laptop or another app.', 'err'), 20000);
+    try { this.device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SERVICES }); }
+    finally { clearTimeout(slow); }
     this.device.addEventListener('gattserverdisconnected', () => { if (!this.closing) this.onClose && this.onClose(); });
     await this._setup();
   }
@@ -937,6 +939,11 @@ function fuelLph() {
 async function connect(kind) {
   if (S.running) await disconnect();
   showMsg('');
+  if (kind === 'ble' && !(navigator.bluetooth && navigator.bluetooth.requestDevice)) {
+    showMsg('<b>Bluetooth isn’t available in this browser.</b> On iPhone, open this page in the Bluefy app (not Safari), and check iPhone Settings → Apps → Bluefy → Bluetooth is on.', 'err');
+    return;
+  }
+  if (kind === 'ble') showMsg('Opening the Bluetooth device list… pick your adapter (often called “OBDII”).');
   const tr = kind === 'serial' ? new SerialTransport() : kind === 'ble' ? new BleTransport() : new DemoTransport();
   tr.log = logLine;
   setConn('busy', 'Connecting…');
@@ -944,7 +951,7 @@ async function connect(kind) {
     await tr.open();
   } catch (e) {
     setConn('', 'Not connected');
-    if (e.name !== 'NotFoundError') showMsg('<b>Couldn’t open the adapter.</b> ' + e.message, 'err');
+    showMsg(e.name === 'NotFoundError' ? 'No device was chosen (' + (e.message || 'list closed') + '). Tap Connect · BLE to try again.' : '<b>Couldn’t open the adapter.</b> ' + (e.name || '') + ': ' + (e.message || e), 'err');
     return;
   }
   S.transport = tr;
@@ -1620,8 +1627,7 @@ $('btnReadDtc').onclick = readDtcs;
 (function checkBrowser() {
   const hasSerial = 'serial' in navigator, hasBle = 'bluetooth' in navigator;
   if (!hasSerial) $('btnSerial').disabled = true;
-  if (!hasBle) $('btnBle').disabled = true;
-  if (!hasSerial && !hasBle) {
+  if (!hasSerial && !hasBle && !/Bluefy/i.test(navigator.userAgent)) {
     $('browserBanner').innerHTML = '<b>This browser can’t talk to Bluetooth or serial devices.</b> Open this file in Chrome or Edge on your laptop. ' +
       (window.isSecureContext ? '' : 'It also needs to be opened as a local file or from http://localhost, not a plain http:// address.') + ' Demo mode still works.';
     $('browserBanner').classList.remove('hidden');
