@@ -251,7 +251,7 @@ body { display: grid; grid-template-columns: minmax(0, 75fr) minmax(0, 25fr); gr
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Drive</b><span class="grow"></span><button id="aOpen" style="padding:3px 10px;font-size:12px">Open drive…</button></div>
+  <div class="hd"><b>Drive</b><span class="grow"></span><button id="aReset" style="padding:3px 10px;font-size:12px" title="Rebuild everything from scratch with the same file">Reset</button><button id="aOpen" style="padding:3px 10px;font-size:12px">Open drive…</button></div>
   <div class="nav">
     <div><div id="fileName">No drive open</div><div id="fileInfo"></div></div>
     <div class="row"><button id="rPlay" class="primary" aria-label="Play">▶</button>
@@ -1386,6 +1386,7 @@ function offerExport(files) {
 let WIN = 120000;                         // history window on the graphs: 2 minutes
 let vEnd = now => now;                     // right-hand edge of the graphs (a replay can pin it to the end of the drive)
 let GHOST = null;                          // optional faint full-drive traces, keyed by graph
+let SRC = null;                            // optional complete series to draw (a recorded drive), instead of the history so far
 let overlay = () => {};                    // optional drawing over each graph (the analysis page's hover line and zoom box)
 let afterFrame = () => {};                 // optional extra drawing each frame
 let FRAME_MS = 66;
@@ -1528,15 +1529,16 @@ function drawRpm(now) {
   g.fillStyle = grad(); g.fillRect(0, 0, 5, H);                                                 // zone strip
   // gear changes
   g.setLineDash([3, 3]); g.strokeStyle = '#5B6672';
-  for (const s of D.gear.shifts) { const x = Math.round(X(s.t)) + .5; if (x < 8) continue; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  const SHIFTS = SRC ? SRC.shifts : D.gear.shifts;
+  for (const s of SHIFTS) { const x = Math.round(X(s.t)) + .5; if (x < 8) continue; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
   g.setLineDash([]);
   if (GHOST && GHOST.rpm) strokeRuns(g, tracePath(g, GHOST.rpm, X, Y), 'rgba(195,202,211,0.22)', 1.4);
-  const pts = (S.hist.rpm || []).filter(p => p[0] >= vEnd(now) - WIN - 3000);
+  const pts = (SRC ? SRC.rpm : (S.hist.rpm || [])).filter(p => p[0] >= vEnd(now) - WIN - 3000);
   const runs = tracePath(g, pts, X, Y);
   fillRuns(g, runs, grad('2A'), H);
   strokeRuns(g, runs, grad(), 2.6);
   let lastChip = -99;
-  for (const s of D.gear.shifts) {
+  for (const s of SHIFTS) {
     const x = X(s.t); if (x < 14 || x - lastChip < 24) continue;
     const n = gearNo(s.c), t = (s.up ? '' : '↓') + (n || (s.up ? '↑' : ''));
     if (!t) continue;
@@ -1548,7 +1550,7 @@ function drawRpm(now) {
   if (P.torque) label(g, P.torqueLabel, GW - 4, Y(P.torque[1]) - 5, C.t2, 'right');
   label(g, WIN > 130000 ? 'Start' : '−2 min', 12, H - 4, C.t4);
   playhead(g, X(now), H);
-  const L = last(pts);
+  const L = last(SRC ? (S.hist.rpm || []) : pts);
   if (L && now - L[0] < 8000) dot(g, Math.min(GW, X(L[0])), Y(L[1]), zone(L[1]).c);
   overlay(g, X, GW, H, 'cRpm');
 }
@@ -1566,7 +1568,8 @@ function drawLine(id, pts, now, color, fill, max, ref, extra) {
   fillRuns(g, runs, fill, H); strokeRuns(g, runs, color, 2.2);
   extra && extra(g, W, H);
   playhead(g, X(now), H);
-  const L = last(pts);
+  const live = { cSpd: S.hist.speed, cPow: D.hist.power, cEco: D.hist.econ }[id];
+  const L = last(SRC ? (live || []) : pts);
   if (L && now - L[0] < 8000) dot(g, Math.min(GW, X(L[0])), Y(L[1]), color);
   overlay(g, X, GW, H, id);
 }
@@ -1672,12 +1675,12 @@ function frame(ts) {
   }
   try {
     drawRpm(now);
-    const sp = S.hist.speed || [], smax = niceMax(Math.max(100, ...sp.map(p => p[1])) * 1.08, 20);
+    const sp = SRC ? SRC.cSpd : (S.hist.speed || []), smax = niceMax(Math.max(100, ...sp.map(p => p[1])) * 1.08, 20);
     drawLine('cSpd', sp, now, C.speed, 'rgba(79,195,247,0.13)', smax, null, (g) => label(g, 'Trip max ' + fmt0(S.session ? S.session.vmax : null) + ' km/h', 6, 13, C.t3));
     const pmax = P.powerKw ? niceMax(P.powerKw * 1.1, 10) : niceMax(Math.max(80, D.peakKw * 1.15), 20);
-    drawLine('cPow', D.hist.power, now, C.power, 'rgba(224,140,255,0.14)', pmax, D.peakKw || null);
+    drawLine('cPow', SRC ? SRC.cPow : D.hist.power, now, C.power, 'rgba(224,140,255,0.14)', pmax, D.peakKw || null);
     const s = S.session, avg = s && s.dist > 0.5 && s.fuel > 0 ? s.fuel / s.dist * 100 : null;
-    drawLine('cEco', D.hist.econ, now, C.econ, 'rgba(95,211,200,0.12)', 25, avg);
+    drawLine('cEco', SRC ? SRC.cEco : D.hist.econ, now, C.econ, 'rgba(95,211,200,0.12)', 25, avg);
     renderReadouts(now); renderTiles(); renderStatus();
     afterFrame(now);
   } catch (e) { console.error(e); }
@@ -1900,8 +1903,9 @@ function rpPlay(on) { if (!RP.ev.length) return; RP.playing = on; $('rPlay').tex
 /* ---------- views: whole drive, a zoomed range (a stack, so right-click steps back), or following the playhead ---------- */
 function view() { return RP.zoom.length ? RP.zoom[RP.zoom.length - 1] : { a: 0, b: RP.dur }; }
 function applyView() {
-  if (RP.mode === 'follow') { WIN = 120000; vEnd = n => n; GHOST = null; }
-  else { const v = view(); WIN = Math.max(1000, (v.b - v.a) * 1000); vEnd = () => abs(v.b); GHOST = RP.FULL; }
+  GHOST = null;
+  if (RP.mode === 'follow') { WIN = 120000; vEnd = n => n; SRC = null; }
+  else { const v = view(); WIN = Math.max(1000, (v.b - v.a) * 1000); vEnd = () => abs(v.b); SRC = RP.FULL; }   // fixed views show the whole recording in full colour
   $('vWhole').classList.toggle('on', RP.mode === 'fixed' && !RP.zoom.length);
   $('vFollow').classList.toggle('on', RP.mode === 'follow');
   $('vBack').disabled = RP.mode === 'fixed' && !RP.zoom.length;
@@ -2110,7 +2114,7 @@ function loadDrive({ ev, rec }, name, kind) {
   // one pass over the whole drive: faint full-drive traces, figures and alerts
   WIN = (RP.dur + 2) * 1000; vEnd = () => abs(RP.dur); rpReset(); rpAdvance(RP.dur);
   RP.H = Object.fromEntries(Object.entries(S.hist).map(([k, v]) => [k, v.slice()]));
-  RP.FULL = { rpm: (S.hist.rpm || []).slice(), cSpd: (S.hist.speed || []).slice(), cPow: D.hist.power.slice(), cEco: D.hist.econ.slice() };
+  RP.FULL = { rpm: (S.hist.rpm || []).slice(), cSpd: (S.hist.speed || []).slice(), cPow: D.hist.power.slice(), cEco: D.hist.econ.slice(), shifts: D.gear.shifts.slice() };
   RP.alerts = findAlerts(); renderAlerts();
   applyView();
   const lastRunning = [...ev].reverse().find(e => e.k === 'rpm' && e.v > 0);
@@ -2128,13 +2132,20 @@ async function openFiles(files) {
   files = [...files].filter(f => /\.csv$/i.test(f.name) || f.type === 'text/csv');
   if (!files.length) { $('dropMsg').textContent = 'That isn’t a CSV file.'; return; }
   files.sort((a, b) => (/raw/i.test(b.name) ? 1 : 0) - (/raw/i.test(a.name) ? 1 : 0));   // prefer the raw log
-  for (const f of files) {
-    const rows = parseCsv(await f.text()); if (!rows.length) continue;
+  for (const f of files) if (openText(await f.text(), f.name)) return;
+}
+/* Read one file's text from scratch. Reset uses this too, with the same text, to rebuild everything. */
+function openText(text, name) {
+  RP.playing = false; $('rPlay').textContent = '▶'; SRC = null; PTR.hover = PTR.down = PTR.sel = PTR.on = null; RAW.key = null; RAW.setTo = null;
+  {
+    const f = { name };
+    const rows = parseCsv(text); if (!rows.length) return false;
     const h = rows[0].map(s => s.trim().replace(/^﻿/, ''));
-    if (h[0] === 'time' && h[1] === 'command') { if (loadDrive(fromRaw(rows.slice(1)), f.name, 'raw log')) return; }
-    else if (h[0] === 'time' && h.includes('rpm')) { rows[0] = h; if (loadDrive(fromValues(rows), f.name, 'values table')) return; }
+    if (h[0] === 'time' && h[1] === 'command') { if (loadDrive(fromRaw(rows.slice(1)), f.name, 'raw log')) { RP.file = { text, name }; return true; } }
+    else if (h[0] === 'time' && h.includes('rpm')) { rows[0] = h; if (loadDrive(fromValues(rows), f.name, 'values table')) { RP.file = { text, name }; return true; } }
     else $('dropMsg').textContent = f.name + ' isn’t a drive file from the phone app (a full scan, perhaps?).';
   }
+  return false;
 }
 
 /* ---------- wiring ---------- */
@@ -2166,6 +2177,7 @@ $('aProf').innerHTML = $('profSel').innerHTML;
 $('aProf').value = $('profSel').value;
 $('aProf').onchange = e => { setProfile(e.target.value); if (RP.ev.length) { const z = RP.zoom.slice(), m = RP.mode, vt = RP.vt; loadDrive({ ev: RP.ev.map(x => ({ t: x.t, k: x.k, v: x.v })), rec: RP.rec }, RP.name, RP.kind); RP.zoom = z; RP.mode = m; applyView(); rpSeek(vt); } };
 $('aOpen').onclick = () => $('aFile').click();
+$('aReset').onclick = () => { if (RP.file) { $('rawBody').scrollTop = 0; openText(RP.file.text, RP.file.name); } };
 $('aPick').onclick = () => $('aFile').click();
 $('aFile').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
 ['dragenter', 'dragover'].forEach(n => document.addEventListener(n, e => { e.preventDefault(); $('drop').classList.remove('hidden'); $('drop').classList.add('over'); }));
