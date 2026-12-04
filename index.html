@@ -132,7 +132,7 @@ label.sel { display: flex; align-items: center; gap: 10px; font-size: 14px; flex
 .carrow .grow { flex: 1; min-width: 0; } .carrow .muted { font-size: 12px; }
 .thumb { width: 56px; height: 40px; border-radius: 5px; background: #0E1216 center/cover no-repeat; border: 1px solid var(--line); flex: none; }
 .tag { font-size: 12px; padding: 3px 9px; border-radius: 10px; background: #3A2A12; color: #FFD27A; } .tag.ok { background: #1A2028; color: var(--text-2); }
-</style>
+.shot { margin-top: 12px; } .shotbtn { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 12px; border-radius: 10px; background: #172029; border: 1px solid #2E3742; } .shotbtn .n { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #1F6FEB; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; } .shotbtn.done { border-color: #2E6B45; background: #13261B; } .shotbtn.done .n { background: #2BD46B; color: #0B0D10; } .res { margin: 6px 0 0; } .found { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: #0E1216; border: 1px solid var(--line); font-size: 14px; line-height: 1.6; } .found:empty { display: none; } .found b { color: var(--text); } #suMore { margin-top: 10px; } #suMore summary { font-size: 13px; color: var(--text-2); cursor: pointer; }</style>
 </head>
 <body>
 
@@ -271,20 +271,24 @@ label.sel { display: flex; align-items: center; gap: 10px; font-size: 14px; flex
   <div class="opts"></div>
 </div></div>
 <div id="setup" class="overlay hidden"><div class="sheet">
-  <h3 id="suTitle">Set up the car</h3>
-  <label class="fl">Name<input id="suName" placeholder="e.g. Audi A4 Cabriolet 2008"></label>
-  <div class="fl">Photo of the car <button id="suPhotoBtn">Take or choose a photo</button></div>
-  <img id="suPhotoImg" class="pv hidden" alt="">
-  <p class="muted" style="margin:4px 0">Take it with the number plate visible: the app reads the plate from it.</p>
-  <label class="fl">Number plate<input id="suRego" maxlength="9" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. 123ABC"></label>
-  <p class="muted" id="suRegoInfo" style="margin:4px 0"></p><div id="suRegoCands" class="cands"></div>
-  <div class="fl">VIN plate <button id="suPlateBtn" class="primary">Photograph the VIN plate</button></div>
-  <p class="muted" style="margin:4px 0">Usually at the bottom of the windscreen (driver’s side, read from outside), on a door pillar, or on the plate in the engine bay. Get close, straight on, no glare.</p>
-  <img id="suPlateImg" class="pv hidden" alt="">
-  <p class="muted" id="suOcr"></p><div id="suCands"></div>
-  <label class="fl">VIN<input id="suVin" maxlength="17" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="17 characters"></label>
-  <p class="muted" id="suVinInfo" style="margin:4px 0"></p>
-  <label class="fl">Engine profile<select id="suProfile"></select></label>
+  <h3 id="suTitle">New car</h3>
+  <p class="muted" style="margin:0 0 6px">Two photos are all it takes. The app reads the rest.</p>
+  <div class="shot">
+    <button id="suPhotoBtn" class="shotbtn"><span class="n">1</span><span><b>The car, with its number plate</b><br><span class="muted">front or back, plate readable</span></span></button>
+    <img id="suPhotoImg" class="pv hidden" alt=""><p class="muted res" id="suRegoInfo"></p><div id="suRegoCands" class="cands"></div>
+  </div>
+  <div class="shot">
+    <button id="suPlateBtn" class="shotbtn"><span class="n">2</span><span><b>The VIN plate</b><br><span class="muted">windscreen corner, door pillar or engine bay; close, straight on, no glare</span></span></button>
+    <img id="suPlateImg" class="pv hidden" alt=""><p class="muted res" id="suOcr"></p><div id="suCands" class="cands"></div>
+  </div>
+  <div class="found" id="suFound"></div>
+  <details id="suMore"><summary>Edit details</summary>
+    <label class="fl">Name<input id="suName" placeholder="filled in from the photos"></label>
+    <label class="fl">Number plate<input id="suRego" maxlength="9" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="from photo 1"></label>
+    <label class="fl">VIN<input id="suVin" maxlength="17" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="from photo 2"></label>
+    <p class="muted" id="suVinInfo" style="margin:4px 0"></p>
+    <label class="fl">Engine profile<select id="suProfile"></select></label>
+  </details>
   <div class="btns" style="margin-top:14px"><button id="suSave" class="primary">Save</button><button id="suCancel">Cancel</button></div>
   <p id="suMsg" style="color:#FFB86B;font-size:13px;margin:8px 0 0"></p>
 </div></div>
@@ -1863,7 +1867,7 @@ startRec = label => { REC.extra = {}; _startRec(label); };
 
 /* Status: add the server state to the recording line. */
 afterFrame = () => {
-  $('carName').textContent = REC.extra.carName || (USER ? 'No car yet' : P.short);
+  $('carName').textContent = REC.extra.carName || (S.running ? 'Identifying the car…' : 'Twofarms Telemetry');
   // one button that connects or disconnects, always in the same place
   const b = $('btnBleTop'), busy = !!S.recovering, on = !!S.running;
   b.classList.remove('hidden'); b.textContent = busy ? 'Reconnecting…' : on ? 'Disconnect' : 'Connect';
@@ -2059,16 +2063,40 @@ $('carsClose').onclick = () => $('carsSheet').classList.add('hidden');
 /* Set a car up before ever connecting to it: at first connect it's matched by VIN, or you're asked once. */
 $('carsNew').onclick = () => { $('carsSheet').classList.add('hidden'); openSetup(draftCar()); };
 
-const SET = { car: null, photo: null, plate: null };
+const SET = { car: null, photo: null, plate: null, found: {}, dirty: {} };
+/* Merge what the AI reader found into the set-up; fields you edited yourself are left alone. */
+function mergeFound(ai) {
+  const F = SET.found;
+  for (const k of ['vin', 'registration', 'registration_state', 'make', 'model', 'model_year', 'build_date', 'body', 'colour', 'fuel', 'suggested_name']) if (ai[k] != null && ai[k] !== '') F[k] = ai[k];
+  if (F.vin && !F.model_year) { const d = vinDecode(F.vin); if (d && d.year) F.model_year = d.year; if (d && d.make && !F.make) F.make = d.make; }
+  const name = F.suggested_name || [F.make, F.model, F.model_year].filter(Boolean).join(' ');
+  if (name && !SET.dirty.name) $('suName').value = name;
+  if (F.registration && !SET.dirty.rego) $('suRego').value = F.registration;
+  if (F.vin && !SET.dirty.vin) { $('suVin').value = F.vin; vinCheck(); }
+  if (F.fuel && !SET.dirty.profile && !['a4bfb'].includes(SET.car.profile)) $('suProfile').value = F.fuel === 'diesel' ? 'diesel' : 'petrol';
+  renderFound();
+}
+function renderFound() {
+  const F = SET.found, c = SET.car, rows = [];
+  const name = $('suName').value.trim(); if (name) rows.push('<b>' + esc(name) + '</b>');
+  const what = [F.make || c.make, F.model || c.model, F.model_year || c.model_year].filter(Boolean).join(' '), look = [F.colour, F.body].filter(Boolean).join(' ');
+  const line2 = [what && !name.includes(what) ? what : '', look].filter(Boolean).join(' · '); if (line2) rows.push(esc(line2));
+  const rego = $('suRego').value; if (rego) rows.push('Number plate <b>' + esc(rego) + '</b>' + (F.registration_state ? ' (' + esc(F.registration_state) + ')' : ''));
+  const vin = $('suVin').value; if (vin) rows.push('VIN <b style="font-family:ui-monospace,monospace">' + esc(vin) + '</b>' + (F.build_date ? ' · built ' + esc(F.build_date) : ''));
+  rows.push('Engine profile: ' + esc((PROFILES[$('suProfile').value] || {}).name || ''));
+  $('suFound').innerHTML = rows.join('<br>');
+}
+for (const [id, k] of [['suName', 'name'], ['suRego', 'rego'], ['suVin', 'vin'], ['suProfile', 'profile']]) $(id).addEventListener('input', () => { SET.dirty[k] = true; renderFound(); });
 async function openSetup(car) {
-  SET.car = car; SET.photo = null; SET.plate = null;
+  SET.car = car; SET.photo = null; SET.plate = null; SET.found = {}; SET.dirty = {};
+  $('suPhotoBtn').classList.toggle('done', !!car.photo_path); $('suPlateBtn').classList.toggle('done', !!car.plate_photo_path); $('suMore').open = false;
   $('suTitle').textContent = car.id ? 'Set up ' + (car.name || 'the car') : 'New car';
   $('suName').value = car.name || ''; $('suVin').value = car.vin || ''; $('suRego').value = car.registration || ''; $('suRegoInfo').textContent = ''; $('suRegoCands').innerHTML = ''; $('suProfile').innerHTML = $('profSel').innerHTML; $('suProfile').value = PROFILES[car.profile] ? car.profile : 'petrol';
   $('suMsg').textContent = ''; $('suOcr').textContent = ''; $('suCands').innerHTML = '';
   $('suPhotoImg').src = ''; $('suPlateImg').src = ''; $('suPhotoImg').classList.add('hidden'); $('suPlateImg').classList.add('hidden');
   signedUrl(car.photo_path).then(u => { if (u) { $('suPhotoImg').src = u; $('suPhotoImg').classList.remove('hidden'); } });
   signedUrl(car.plate_photo_path).then(u => { if (u) { $('suPlateImg').src = u; $('suPlateImg').classList.remove('hidden'); } });
-  vinCheck(); $('setup').classList.remove('hidden');
+  vinCheck(); renderFound(); $('setup').classList.remove('hidden');
 }
 $('suCancel').onclick = () => $('setup').classList.add('hidden');
 function vinCheck() {
@@ -2095,18 +2123,14 @@ $('suPhotoBtn').onclick = () => $('suPhotoFile').click();
 $('suPlateBtn').onclick = () => $('suPlateFile').click();
 $('suPhotoFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const r = await shrink(f, 900); SET.photo = r.blob; $('suPhotoImg').src = URL.createObjectURL(r.blob); $('suPhotoImg').classList.remove('hidden');
+  const r = await shrink(f, 900); SET.photo = r.blob; $('suPhotoImg').src = URL.createObjectURL(r.blob); $('suPhotoImg').classList.remove('hidden'); $('suPhotoBtn').classList.add('done');
   // read the number plate from the photo, if one is visible
   $('suRegoInfo').textContent = 'Reading the number plate…'; $('suRegoCands').innerHTML = '';
   try {
     const ai = await aiRead((await shrink(f, 1600)).blob);
-    if (ai.registration) {
-      $('suRego').value = ai.registration;
-      $('suRegoInfo').textContent = 'Read by the AI reader' + (ai.registration_state ? ' (' + ai.registration_state + ')' : '') + '. Please check it.' + (ai.notes ? ' ' + ai.notes : '');
-      if (ai.make && !$('suName').value.trim().replace(/^New car.*/, '')) $('suName').value = [ai.make, ai.model].filter(Boolean).join(' ');
-      return;
-    }
-    $('suRegoInfo').textContent = 'The AI reader found no number plate in this photo' + (ai.notes ? ': ' + ai.notes : '.') + ' Type it in, or try a closer photo.';
+    mergeFound(ai);
+    $('suRegoInfo').textContent = ai.registration ? 'Read: ' + [ai.registration, ai.make, ai.model, ai.colour].filter(Boolean).join(' · ') + (ai.notes ? '. ' + ai.notes : '') :
+      'No number plate readable in this photo' + (ai.notes ? ': ' + ai.notes : '.') + ' Try again closer, or enter it under Edit details.';
     return;
   } catch (err) { $('suRegoInfo').textContent = 'AI reader unavailable (' + (err.message || err) + '); trying the basic reader…'; }
   try {
@@ -2164,18 +2188,13 @@ function loadOcr() {
 $('suPlateFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const big = await shrink(f, 1800); SET.plate = (await shrink(f, 1600)).blob;
-  $('suPlateImg').src = URL.createObjectURL(SET.plate); $('suPlateImg').classList.remove('hidden');
+  $('suPlateImg').src = URL.createObjectURL(SET.plate); $('suPlateImg').classList.remove('hidden'); $('suPlateBtn').classList.add('done');
   $('suOcr').textContent = 'Reading the VIN…'; $('suCands').innerHTML = '';
   try {
     const ai = await aiRead(SET.plate);
-    if (ai.vin) {
-      $('suVin').value = ai.vin; vinCheck();
-      $('suOcr').textContent = 'Read by the AI reader (' + (ai.vin_confidence || 'unrated') + ' confidence)' + (ai.build_date ? ', built ' + ai.build_date : '') + '. Please check it against the plate.' + (ai.notes ? ' ' + ai.notes : '');
-      if (ai.registration && !$('suRego').value) $('suRego').value = ai.registration;
-      if (ai.make && /^New car/.test($('suName').value)) $('suName').value = [ai.make, ai.model].filter(Boolean).join(' ');
-      return;
-    }
-    $('suOcr').textContent = 'The AI reader couldn’t find a VIN in this photo' + (ai.notes ? ': ' + ai.notes : '.') + ' Try closer, straight on, without glare, or type it in.';
+    mergeFound(ai);
+    $('suOcr').textContent = ai.vin ? 'Read: VIN ' + ai.vin + (ai.vin_confidence && ai.vin_confidence !== 'high' ? ' (' + ai.vin_confidence + ' confidence: please check it against the plate)' : '') + (ai.notes ? '. ' + ai.notes : '') :
+      'No VIN readable in this photo' + (ai.notes ? ': ' + ai.notes : '.') + ' Try closer, straight on, without glare, or enter it under Edit details.';
     return;
   } catch (err) { $('suOcr').textContent = 'AI reader unavailable (' + (err.message || err) + '); trying the basic reader…'; }
   try {
@@ -2211,7 +2230,10 @@ $('suSave').onclick = async () => {
       car.id = ins.data.id;
     }
     const patch = { name, profile: $('suProfile').value, vin: vin || null, registration: $('suRego').value.toUpperCase().replace(/[^A-Z0-9]/g, '') || null, details: { ...(car.details || {}), needsSetup: false } };
-    if (d && d.make && !car.make) patch.make = d.make; if (d && d.year && !car.model_year) patch.model_year = d.year;
+    const F = SET.found;
+    if (F.make || (d && d.make)) patch.make = F.make || d.make; if (F.model) patch.model = F.model;
+    if (F.model_year || (d && d.year)) patch.model_year = +(F.model_year || d.year) || null;
+    for (const k of ['colour', 'body', 'build_date', 'fuel', 'registration_state']) if (F[k]) patch.details[k] = F[k];
     for (const [blob, file, col] of [[SET.photo, 'photo.jpg', 'photo_path'], [SET.plate, 'vin-plate.jpg', 'plate_photo_path']]) {
       if (!blob) continue;
       const path = USER.id + '/' + car.id + '/' + file;

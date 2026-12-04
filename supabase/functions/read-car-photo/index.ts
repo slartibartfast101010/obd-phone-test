@@ -19,8 +19,13 @@ Reply with one JSON object and nothing else, with these keys:
 "registration": the number plate characters without spaces or separators, or null if no number plate is legible,
 "registration_state": the Australian state or territory if the plate shows it (e.g. "QLD"), else null,
 "make": the manufacturer if visible or implied by the VIN, else null,
-"model": the model if visible on the plate or badge, else null,
+"model": the model, from the plate, badges or the car's shape (e.g. "A4 Cabriolet", "Impreza", "Sprinter"), else null,
+"model_year": the model year if printed or reliably implied by the VIN, else null,
 "build_date": a build or manufacture date if printed (e.g. "06/2008"), else null,
+"body": the body style if a car is visible (e.g. "convertible", "sedan", "wagon", "van"), else null,
+"colour": the paint colour in plain words if a car is visible, else null,
+"fuel": "petrol" or "diesel" if a badge, plate or the VIN makes it clear, else null,
+"suggested_name": a short name for the car from what you can see, make + model + year if known (e.g. "Audi A4 Cabriolet 2008"), else null,
 "notes": one short sentence on anything uncertain, else null.
 Never guess characters you cannot read: use null or lower the confidence instead.`;
 
