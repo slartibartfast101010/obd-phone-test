@@ -149,7 +149,8 @@ body { display: grid; grid-template-columns: minmax(0, 75fr) minmax(0, 25fr); gr
 .nav .seg { display: flex; gap: 2px; }
 .nav .seg button.on { background: #1F6FEB; border-color: #1F6FEB; }
 #rPlay { width: 46px; }
-#rTime { font-size: 24px; margin-left: auto; }
+#rTime { font-size: 24px; }
+#rTime .of { font-size: 15px; color: var(--text-3); }
 #rClock { font-size: 12px; color: var(--text-3); }
 #ovWrap { position: relative; height: 54px; background: #0E1216; border: 1px solid var(--line); border-radius: 4px; }
 #cOv { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
@@ -225,7 +226,7 @@ body { display: grid; grid-template-columns: minmax(0, 75fr) minmax(0, 25fr); gr
   <div class="col" id="sideCol">
     <div class="panel side">
       <div class="head">
-        <div><div class="lbl">Power (est.)</div><div class="num val" style="color:var(--power)"><span id="vPow">—</span><span class="unit">kW</span></div></div>
+        <div><div class="lbl">Power</div><div class="num val" style="color:var(--power)"><span id="vPow">—</span><span class="unit">kW</span></div></div>
         <div class="ref"><span id="rPow1">Trip peak —</span><br><span id="rPow2" style="font-weight:600"></span></div>
       </div>
       <div class="graph"><canvas id="cPow"></canvas></div>
@@ -256,7 +257,7 @@ body { display: grid; grid-template-columns: minmax(0, 75fr) minmax(0, 25fr); gr
     <div><div id="fileName">No drive open</div><div id="fileInfo"></div></div>
     <div class="row"><button id="rPlay" class="primary" aria-label="Play">▶</button>
       <span class="seg" id="rSpeed"><button data-s="1">1×</button><button data-s="5" class="on">5×</button><button data-s="20">20×</button></span>
-      <span class="num" id="rTime">0:00</span></div>
+      <span style="margin-left:auto;text-align:right"><span class="num" id="rTime">0:00</span><div class="hint">replay position · of drive length</div></span></div>
     <div id="rClock"></div>
     <div id="ovWrap"><canvas id="cOv"></canvas></div>
     <h4>View</h4>
@@ -1555,8 +1556,19 @@ function drawRpm(now) {
   overlay(g, X, GW, H, 'cRpm');
 }
 
-/* ---------- a plain history graph with an optional dashed reference line ---------- */
-function drawLine(id, pts, now, color, fill, max, ref, extra) {
+/* ---------- heat-map zones for the other graphs: blue low, green normal, yellow high, red warning ---------- */
+const ZONES = { speed: { low: 40, high: 80, warn: 110 }, econ: { low: 6, high: 10, warn: 15 } };
+function powerZones() { const r = P.powerKw || 100; return { low: r * 0.2, high: r * 0.5, warn: r * 0.8 }; }
+function zoneIn(v, Z) { return v >= Z.warn ? C.red : v >= Z.high ? C.yellow : v >= Z.low ? C.green : C.blue; }
+function zoneGrad(g, Y, top, bottom, Z, a) {
+  const gr = g.createLinearGradient(0, top, 0, bottom), H = bottom - top, f = v => Math.max(0, Math.min(1, (Y(v) - top) / H)), col = c => a == null ? c : c + a;
+  [[0, C.red], [f(Z.warn), C.red], [f(Z.warn), C.yellow], [f(Z.high), C.yellow], [f(Z.high), C.green], [f(Z.low), C.green], [f(Z.low), C.blue], [1, C.blue]]
+    .forEach(([o, c]) => gr.addColorStop(o, col(c)));
+  return gr;
+}
+
+/* ---------- a history graph in zone colours, with an optional dashed reference line ---------- */
+function drawLine(id, pts, now, Z, max, ref, extra) {
   const { g, W, H } = fit($(id)), PADR = 10, GW = W - PADR, TOP = 4;
   const X = t => GW * (t - (vEnd(now) - WIN)) / WIN, Y = v => TOP + (H - TOP) * (1 - Math.max(0, Math.min(max, v)) / max);
   if (ref != null) {
@@ -1565,12 +1577,13 @@ function drawLine(id, pts, now, color, fill, max, ref, extra) {
   }
   if (GHOST && GHOST[id]) strokeRuns(g, tracePath(g, GHOST[id], X, Y), 'rgba(195,202,211,0.22)', 1.4);
   const runs = tracePath(g, pts.filter(p => p[0] >= vEnd(now) - WIN - 3000), X, Y);
-  fillRuns(g, runs, fill, H); strokeRuns(g, runs, color, 2.2);
+  g.fillStyle = zoneGrad(g, Y, 0, H, Z); g.fillRect(0, 0, 5, H);                                 // zone strip
+  fillRuns(g, runs, zoneGrad(g, Y, 0, H, Z, '2A'), H); strokeRuns(g, runs, zoneGrad(g, Y, 0, H, Z), 2.2);
   extra && extra(g, W, H);
   playhead(g, X(now), H);
   const live = { cSpd: S.hist.speed, cPow: D.hist.power, cEco: D.hist.econ }[id];
   const L = last(SRC ? (live || []) : pts);
-  if (L && now - L[0] < 8000) dot(g, Math.min(GW, X(L[0])), Y(L[1]), color);
+  if (L && now - L[0] < 8000) dot(g, Math.min(GW, X(L[0])), Y(L[1]), zoneIn(L[1], Z));
   overlay(g, X, GW, H, id);
 }
 function playhead(g, x, H) { if (vEnd(performance.now()) === performance.now()) return; g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(Math.round(x) - 0.5, 0, 1, H); }
@@ -1644,17 +1657,19 @@ function renderReadouts(now) {
   $('vGear').textContent = n || '—';
   $('vGearNote').textContent = cvt ? 'auto/CVT' : n ? 'est.' : !P.gears ? '' : (V.speed || 0) < 12 ? '' : 'learning';
   $('vSpd').textContent = S.shown.speed != null ? fmt0(S.shown.speed) : '—';
+  $('vSpd').style.color = S.shown.speed != null ? zoneIn(S.shown.speed, ZONES.speed) : C.text;
   // power
   const pw = last(D.hist.power);
   $('vPow').textContent = pw && now - pw[0] < 8000 ? fmt0(pw[1]) : '—';
+  $('vPow').parentNode.style.color = pw && now - pw[0] < 8000 ? zoneIn(pw[1], powerZones()) : C.text;
   $('rPow1').textContent = D.peakKw ? 'Peak ' + fmt0(D.peakKw) + ' kW' : P.fuel === 'diesel' ? 'Needs a fuel-rate reading' : 'Trip peak —';
   $('rPow2').textContent = P.powerKw && D.peakKw ? Math.round(D.peakKw / P.powerKw * 100) + '% of rated' : '';
   $('rPow2').style.color = '#C9A6FF';
   // economy
   const s = S.session, ec = last(D.hist.econ), lph = fuelLph();
   const avg = s && s.dist > 0.5 && s.fuel > 0 ? s.fuel / s.dist * 100 : null;
-  if ((V.speed || 0) < 8 && lph != null && S.running) { $('lEco').textContent = 'Fuel use · stopped'; $('vEco').textContent = lph.toFixed(1); $('uEco').textContent = 'L/h'; }
-  else { $('lEco').textContent = 'Economy now'; $('vEco').textContent = ec && now - ec[0] < 8000 ? ec[1].toFixed(1) : '—'; $('uEco').textContent = 'L/100 km'; }
+  if ((V.speed || 0) < 8 && lph != null && S.running) { $('lEco').textContent = 'Fuel use · stopped'; $('vEco').textContent = lph.toFixed(1); $('uEco').textContent = 'L/h'; $('vEco').parentNode.style.color = C.text; }
+  else { $('lEco').textContent = 'Economy now'; $('vEco').textContent = ec && now - ec[0] < 8000 ? ec[1].toFixed(1) : '—'; $('uEco').textContent = 'L/100 km'; $('vEco').parentNode.style.color = ec && now - ec[0] < 8000 ? zoneIn(ec[1], ZONES.econ) : C.text; }
   $('rEco1').textContent = avg != null ? 'Trip avg ' + avg.toFixed(1) : 'Avg after 0.5 km';
   if (avg != null && ec && now - ec[0] < 8000 && (V.speed || 0) >= 8) {
     const d = (ec[1] - avg) / avg * 100;
@@ -1676,11 +1691,11 @@ function frame(ts) {
   try {
     drawRpm(now);
     const sp = SRC ? SRC.cSpd : (S.hist.speed || []), smax = niceMax(Math.max(100, ...sp.map(p => p[1])) * 1.08, 20);
-    drawLine('cSpd', sp, now, C.speed, 'rgba(79,195,247,0.13)', smax, null, (g) => label(g, 'Trip max ' + fmt0(S.session ? S.session.vmax : null) + ' km/h', 6, 13, C.t3));
+    drawLine('cSpd', sp, now, ZONES.speed, smax, null, (g) => label(g, 'Trip max ' + fmt0(S.session ? S.session.vmax : null) + ' km/h', 12, 13, C.t3));
     const pmax = P.powerKw ? niceMax(P.powerKw * 1.1, 10) : niceMax(Math.max(80, D.peakKw * 1.15), 20);
-    drawLine('cPow', SRC ? SRC.cPow : D.hist.power, now, C.power, 'rgba(224,140,255,0.14)', pmax, D.peakKw || null);
+    drawLine('cPow', SRC ? SRC.cPow : D.hist.power, now, powerZones(), pmax, D.peakKw || null);
     const s = S.session, avg = s && s.dist > 0.5 && s.fuel > 0 ? s.fuel / s.dist * 100 : null;
-    drawLine('cEco', SRC ? SRC.cEco : D.hist.econ, now, C.econ, 'rgba(95,211,200,0.12)', 25, avg);
+    drawLine('cEco', SRC ? SRC.cEco : D.hist.econ, now, ZONES.econ, 25, avg);
     renderReadouts(now); renderTiles(); renderStatus();
     afterFrame(now);
   } catch (e) { console.error(e); }
@@ -2027,7 +2042,7 @@ function statsFor(a, b) {
     ['Average speed (moving)', moving > 5 ? Math.round(dist / (moving / 3600)) + ' km/h' : '—'],
     ['Top speed', mx(sp) != null ? mx(sp) + ' km/h' : '—'],
     ['Max revs', mx(rp) != null ? fmt0(mx(rp)) + ' rpm' : '—'],
-    ['Peak power (est.)', petrol && mf.length ? fmt0(mx(mf) * 0.9) + ' kW' : '—'],
+    ['Peak power', petrol && mf.length ? fmt0(mx(mf) * 0.9) + ' kW' : '—'],
     ['Fuel used (est.)', fuel != null && mf.length ? fuel.toFixed(2) + ' L' : '—'],
     ['Economy (est.)', fuel != null && dist > 0.3 ? (fuel / dist * 100).toFixed(1) + ' L/100 km' : '—'],
     ['Coolant max', mx(cool) != null ? fmt0(mx(cool)) + ' °C' : '—'],
@@ -2057,7 +2072,7 @@ function drawOverview() {
   }
   for (const al of RP.alerts) { g.fillStyle = al.c; g.fillRect(Math.round(X(al.a)) - 1, 0, 3, 6); }
   g.fillStyle = '#fff'; g.fillRect(X(RP.vt) - 1, 0, 2, H);
-  $('rTime').textContent = mmss(RP.vt) + ' / ' + mmss(RP.dur);
+  $('rTime').innerHTML = mmss(RP.vt) + '<span class="of"> of ' + mmss(RP.dur) + '</span>';
   $('rClock').textContent = new Date(RP.t0 + RP.vt * 1000).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' });
 }
 {
