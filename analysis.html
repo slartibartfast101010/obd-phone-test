@@ -148,7 +148,7 @@ body { display: grid; grid-template-columns: minmax(0, 75fr) minmax(0, 25fr); gr
 .nav button, .nav select { padding: 5px 10px; font-size: 13px; }
 .nav .seg { display: flex; gap: 2px; }
 .nav .seg button.on { background: #1F6FEB; border-color: #1F6FEB; }
-#rPlay { width: 46px; }
+#rPlay, #rRev { width: 46px; }
 #rTime { font-size: 24px; }
 #rTime .of { font-size: 15px; color: var(--text-3); }
 #rClock { font-size: 12px; color: var(--text-3); }
@@ -254,18 +254,19 @@ body { display: grid; grid-template-columns: minmax(0, 75fr) minmax(0, 25fr); gr
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Drive</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">analysis build 8</span><span class="grow"></span><button id="aReset" style="padding:3px 10px;font-size:12px" title="Rebuild everything from scratch with the same file">Reset</button><button id="aOpen" style="padding:3px 10px;font-size:12px">Open drive…</button></div>
+  <div class="hd"><b>Drive</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">analysis build 9</span><span class="grow"></span><button id="aReset" style="padding:3px 10px;font-size:12px" title="Rebuild everything from scratch with the same file">Reset</button><button id="aOpen" style="padding:3px 10px;font-size:12px">Open drive…</button></div>
   <div class="nav">
     <div><div id="fileName">No drive open</div><div id="fileInfo"></div></div>
-    <div class="row"><button id="rPlay" class="primary" aria-label="Play">▶</button>
-      <span class="seg" id="rSpeed"><button data-s="1">1×</button><button data-s="5" class="on">5×</button><button data-s="20">20×</button></span>
+    <div class="row"><button id="rBack" title="Back 10 s">−10 s</button><button id="rRev" aria-label="Play backwards" title="Play backwards (1×)">◀</button><button id="rPlay" class="primary" aria-label="Play" title="Play">▶</button><button id="rFwd" title="Forward 10 s">+10 s</button>
+      </div>
+    <div class="row"><span class="hint">Forward speed</span><span class="seg" id="rSpeed"><button data-s="1">1×</button><button data-s="5" class="on">5×</button><button data-s="20">20×</button></span>
       <span style="margin-left:auto;text-align:right"><span class="num" id="rTime">0:00</span><div class="hint" id="rTimeHint">replay position · of drive length</div></span></div>
     <div id="rClock"></div>
     <div id="ovWrap"><canvas id="cOv"></canvas></div>
     <h4>View</h4>
     <div class="row"><span class="seg"><button id="vWhole" class="on">Whole drive</button><button id="vFollow">Follow · 2 min</button></span><button id="vBack" disabled>Zoom out</button></div>
     <div id="vRange"></div>
-    <div class="hint">On the graphs: hover for the time · click to jump there · drag to zoom in · right-click (or Esc) to zoom out a step. Space plays and pauses; ← → step 10 s.</div>
+    <div class="hint">On the graphs: hover for the time · click to jump there · drag to zoom in · right-click (or Esc) to zoom out a step. Space plays and pauses; ← → step 10 s (Shift: 60 s).</div>
     <h4>Engine profile</h4>
     <div class="row"><select id="aProf" aria-label="Engine profile"></select></div>
     <h4>Figures</h4>
@@ -1936,7 +1937,15 @@ function rpAdvance(to) {
   RP.vt = Math.max(0, Math.min(to, RP.dur)); VCLOCK = abs(RP.vt);
 }
 function rpSeek(to) { to = Math.max(0, Math.min(RP.dur, to)); if (to < RP.vt) rpReset(); rpAdvance(to); RAW.jump = true; RAW.userScroll = -1e9; }
-function rpPlay(on) { if (!RP.ev.length) return; RP.playing = on; $('rPlay').textContent = on ? '❚❚' : '▶'; if (on && RP.vt >= RP.dur) rpSeek(0); }
+/* Play forwards (at the chosen speed) or backwards (at 1×). dir: 1 or -1. */
+function rpPlay(on, dir = 1) {
+  if (!RP.ev.length) return;
+  RP.playing = on; RP.dir = dir;
+  $('rPlay').textContent = on && dir > 0 ? '❚❚' : '▶'; $('rRev').textContent = on && dir < 0 ? '❚❚' : '◀';
+  $('rPlay').classList.toggle('primary', !(on && dir < 0)); $('rRev').classList.toggle('primary', on && dir < 0);
+  if (on && dir > 0 && RP.vt >= RP.dur) rpSeek(0);
+  if (on && dir < 0 && RP.vt <= 0) rpPlay(false);
+}
 
 /* ---------- views: whole drive, a zoomed range (a stack, so right-click steps back), or following the playhead ---------- */
 function view() { return RP.zoom.length ? RP.zoom[RP.zoom.length - 1] : { a: 0, b: RP.dur }; }
@@ -2206,7 +2215,7 @@ async function openFiles(files) {
 }
 /* Read one file's text from scratch. Reset uses this too, with the same text, to rebuild everything. */
 function openText(text, name) {
-  RP.playing = false; $('rPlay').textContent = '▶'; SRC = null; VIEW = null; PTR.hover = PTR.down = PTR.sel = PTR.on = null; RAW.key = null; RAW.setTo = null;
+  rpPlay(false); SRC = null; VIEW = null; PTR.hover = PTR.down = PTR.sel = PTR.on = null; RAW.key = null; RAW.setTo = null;
   {
     const f = { name };
     const rows = parseCsv(text); if (!rows.length) return false;
@@ -2222,14 +2231,18 @@ function openText(text, name) {
 let rpLast = realNow();
 setInterval(() => {
   const n = realNow(), dt = (n - rpLast) / 1000; rpLast = n;
-  if (RP.playing) { rpAdvance(RP.vt + dt * RP.speed); if (RP.vt >= RP.dur) rpPlay(false); }
+  if (RP.playing && RP.dir > 0) { rpAdvance(RP.vt + dt * RP.speed); if (RP.vt >= RP.dur) rpPlay(false); }
+  if (RP.playing && RP.dir < 0) { rpSeek(RP.vt - dt); if (RP.vt <= 0) rpPlay(false); }
 }, 50);
 let navT = 0;
 afterFrame = now => {
   drawAxis(now); renderRaw(); drawOverview();
   if (RP.mode === 'follow' && realNow() - navT > 1000) { navT = realNow(); renderNav(); }
 };
-$('rPlay').onclick = () => rpPlay(!RP.playing);
+$('rPlay').onclick = () => rpPlay(!(RP.playing && RP.dir > 0), 1);
+$('rRev').onclick = () => rpPlay(!(RP.playing && RP.dir < 0), -1);
+$('rBack').onclick = () => rpSeek(RP.vt - 10);
+$('rFwd').onclick = () => rpSeek(RP.vt + 10);
 document.querySelectorAll('#rSpeed button').forEach(b => b.onclick = () => {
   RP.speed = +b.dataset.s; document.querySelectorAll('#rSpeed button').forEach(x => x.classList.toggle('on', x === b));
 });
@@ -2238,7 +2251,7 @@ $('vFollow').onclick = () => { RP.mode = 'follow'; applyView(); };
 $('vBack').onclick = () => zoomOut();
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
-  if (e.code === 'Space') { e.preventDefault(); rpPlay(!RP.playing); }
+  if (e.code === 'Space') { e.preventDefault(); rpPlay(!RP.playing, RP.playing ? RP.dir : 1); }
   if (e.code === 'ArrowRight') rpSeek(RP.vt + (e.shiftKey ? 60 : 10));
   if (e.code === 'ArrowLeft') rpSeek(RP.vt - (e.shiftKey ? 60 : 10));
   if (e.code === 'Escape' || e.code === 'Backspace') { if (RP.ev.length) zoomOut(); }
