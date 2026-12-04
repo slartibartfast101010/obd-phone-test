@@ -2375,7 +2375,7 @@ const dbPut = (store, obj) => dbReq(store, 'readwrite', st => st.put(obj));
 const dbDel = (store, id) => dbReq(store, 'readwrite', st => st.delete(id));
 
 /* ---------- where drives are kept: this browser (signed out) or the server (signed in) ---------- */
-const SB_URL = 'https://hghgmekfkilxbjxognpg.supabase.co', SB_KEY = 'sb_publishable_1FvIv1xW_OV3Be8TAQ7iBw_qGtpukCh';
+const SB_URL = 'https://lkfyvoevgffydbrvyokd.supabase.co', SB_KEY = 'sb_publishable_e3X8ExsugP6EpCEUDqohfA_-g8FGkWn';
 let SB = null, USER = null;
 try { SB = window.supabase.createClient(SB_URL, SB_KEY); } catch (e) { console.error('Supabase client failed to start', e); }
 const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s || '');
