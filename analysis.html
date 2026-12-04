@@ -312,7 +312,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">build 13</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">build 14</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -2395,15 +2395,15 @@ const LocalStore = {
 };
 const sbErr = r => { if (r.error) throw r.error; return r.data; };
 async function carFromRow(r) {
-  const c = { id: r.id, name: r.name, profile: r.profile, vin: r.vin, details: r.details || {}, photo_path: r.photo_path, photo: null };
+  const c = { id: r.id, name: r.name, profile: r.profile, vin: r.vin, details: r.details || {}, photo_path: r.photo_path, photo: null, fleet_id: r.fleet_id || null, fleet: r.fleets ? r.fleets.name : null };
   if (r.photo_path) { const u = await SB.storage.from('car-photos').createSignedUrl(r.photo_path, 3600); if (!u.error) c.photo = u.data.signedUrl; }
   return c;
 }
 const ServerStore = {
   kind: 'server',
-  async cars() { return Promise.all(sbErr(await SB.from('cars').select('*').order('created_at')).map(carFromRow)); },
+  async cars() { return Promise.all(sbErr(await SB.from('cars').select('*, fleets(name)').order('created_at')).map(carFromRow)); },
   async saveCar(c) {
-    const row = { name: c.name, profile: c.profile, vin: c.vin || null, details: c.details || {} };
+    const row = { name: c.name, profile: c.profile, vin: c.vin || null, details: c.details || {}, fleet_id: c.fleet_id || null };
     if (isUuid(c.id)) row.id = c.id;
     c.id = sbErr(await SB.from('cars').upsert(row).select('id').single()).id; return c;
   },
@@ -2426,7 +2426,7 @@ const ServerStore = {
     sbErr(await SB.from('cars').update({ photo_path: path }).eq('id', c.id)); c.photo_path = path; c.photo = dataUrl;
   },
 };
-let STORE = LocalStore, CARS = [];
+let STORE = LocalStore, CARS = [], FLEETS = [];
 function deskMsg(text, bad) { const m = $('deskMsg'); m.textContent = text || ''; m.style.color = bad ? '#FFB86B' : ''; m.classList.toggle('hidden', !text); }
 
 /* One drive's figures for the archive and the trends. */
@@ -2540,7 +2540,7 @@ function renderTrends(live) {
 
 /* The car: name, engine profile, photo. */
 async function renderCar() {
-  $('carSel').innerHTML = CARS.map(c => `<option value="${c.id}">${c.name.replace(/</g, '&lt;')}</option>`).join('');
+  $('carSel').innerHTML = CARS.map(c => `<option value="${c.id}">${((c.fleet ? c.fleet + ' · ' : '') + c.name).replace(/</g, '&lt;')}</option>`).join('');
   if (CAR) $('carSel').value = CAR.id;
   $('carImg').classList.toggle('hidden', !CAR || !CAR.photo); $('carPh').classList.toggle('hidden', !!(CAR && CAR.photo));
   if (CAR && CAR.photo) $('carImg').src = CAR.photo;
@@ -2557,7 +2557,7 @@ async function useCar(id) {
 $('carSel').onchange = e => useCar(e.target.value);
 $('carNew').onclick = async () => {
   const name = prompt('Name of the car (e.g. “Subaru Impreza 2005 — white”):'); if (!name) return;
-  try { const c = await STORE.saveCar({ name: name.trim(), profile: 'petrol', photo: null }); CARS.push(c); await useCar(c.id); }
+  try { const f = FLEETS[0]; const c = await STORE.saveCar({ name: name.trim(), profile: 'petrol', photo: null, fleet_id: f ? f.fleet_id : null }); c.fleet = f ? f.name : null; CARS.push(c); await useCar(c.id); }
   catch (e) { deskMsg('Couldn’t add the car: ' + (e.message || e), true); }
 };
 $('carPhoto').onclick = () => $('photoFile').click();
@@ -2576,10 +2576,12 @@ $('photoFile').onchange = e => {
 $('drop').querySelector('h2').textContent = 'Add a drive';
 async function startDesk() {
   STORE = USER ? ServerStore : LocalStore;
+  FLEETS = [];
+  if (USER) { try { FLEETS = sbErr(await SB.from('fleet_members').select('fleet_id, role, fleets(name)').eq('user_id', USER.id)).map(m => ({ fleet_id: m.fleet_id, role: m.role, name: m.fleets ? m.fleets.name : '' })); } catch {} }
   renderAccount();
   try {
     CARS = await STORE.cars();
-    if (!CARS.length) { CARS = [await STORE.saveCar({ name: 'Audi A4 Cabriolet 2008', profile: 'a4bfb', photo: null })]; }
+    if (!CARS.length) { const f = FLEETS[0]; const c = await STORE.saveCar({ name: 'Audi A4 Cabriolet 2008', profile: 'a4bfb', photo: null, fleet_id: f ? f.fleet_id : null }); c.fleet = f ? f.name : null; CARS = [c]; }
     let id = null; try { id = localStorage.getItem('deskCar-' + STORE.kind); } catch {}
     await useCar(CARS.some(c => c.id === id) ? id : CARS[0].id);
     offerCopy();
@@ -2588,15 +2590,14 @@ async function startDesk() {
 
 /* ---------- account: sign in to keep drives on the server ---------- */
 function renderAccount() {
-  $('acctWhere').textContent = USER ? 'Drives on the server · ' + USER.email : 'Drives in this browser only';
+  $('acctWhere').textContent = USER ? USER.email + (FLEETS.length ? ' · ' + FLEETS.map(f => f.name).join(', ') : ' · not in a fleet yet') : 'Drives in this browser only';
   $('acctWhere').title = USER ? 'Kept in the Supabase database (Sydney), visible from any computer once signed in' : 'Sign in to keep drives on the server';
   $('acctBtn').textContent = USER ? 'Sign out' : 'Sign in';
   $('acctDot').style.background = USER ? C.green : C.t4;
 }
 $('acctBtn').onclick = async () => {
-  if (USER) { await SB.auth.signOut(); return; }
-  if (!SB) { deskMsg('The server connection didn’t load. Check the internet connection and reload.', true); return; }
-  $('signin').classList.remove('hidden'); $('siMsg').textContent = ''; $('siEmail').focus();
+  if (USER) { await SB.auth.signOut(); location.href = 'signin.html'; return; }
+  location.href = 'signin.html?next=analysis.html';
 };
 $('siCancel').onclick = () => $('signin').classList.add('hidden');
 async function signIn(create) {
