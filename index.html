@@ -144,6 +144,7 @@ label.sel { display: flex; align-items: center; gap: 10px; font-size: 14px; flex
   <span class="st" id="stRec"><span class="dot" id="dRec"></span><span id="tRec">Not recording</span></span>
   <span class="st" id="stConn"><span class="dot" id="connDot"></span><span id="connText">Not connected</span></span>
   <button class="primary" id="btnBleTop">Connect</button>
+  <button id="btnSetupTop">Set up car</button>
   <button id="btnMenu" aria-label="Menu">☰</button>
 </div>
 <div id="browserBanner" class="hidden"></div>
@@ -257,6 +258,12 @@ label.sel { display: flex; align-items: center; gap: 10px; font-size: 14px; flex
   </section>
 </div>
 
+<div id="carsSheet" class="overlay hidden"><div class="sheet">
+  <h3>Set up a car</h3>
+  <p class="muted">Choose the car. A car you haven’t recorded yet appears here once you connect to it: the app adds it by itself.</p>
+  <div id="carList2"></div>
+  <div class="btns" style="margin-top:12px"><button id="carsClose">Close</button></div>
+</div></div>
 <div id="whichCar" class="overlay hidden"><div class="sheet">
   <h3>Which car is this?</h3>
   <p class="muted">This car doesn’t report a VIN, so the app can’t tell yet. Pick it once and the app remembers its engine for next time.</p>
@@ -1883,7 +1890,7 @@ async function loadCars() {
   renderServer(); renderCars();
 }
 $('srvSign').onclick = async () => {
-  if (USER) { if (S.recording) { showMsg('Stop recording before signing out.', 'err'); return; } await SB.auth.signOut(); return; }
+  if (USER) { if (S.recording) { showMsg('Stop recording before signing out.', 'err'); return; } await SB.auth.signOut(); location.replace('signin.html?next=index.html'); return; }
   if (S.running) { showMsg('Disconnect first: signing in leaves this page.', 'err'); return; }
   location.href = 'signin.html?next=index.html';
 };
@@ -1891,6 +1898,7 @@ setInterval(() => { if (!$('menu').classList.contains('hidden')) renderServer();
 (async function bootServer() {
   if (!SB) return;
   try { const { data } = await SB.auth.getSession(); USER = data.session ? data.session.user : null; } catch {}
+  if (!USER && navigator.onLine !== false) { location.replace('signin.html?next=index.html'); return; }   // sign in first
   SB.auth.onAuthStateChange((ev, session) => { const u = session ? session.user : null; if ((u && u.id) !== (USER && USER.id)) { USER = u; setTimeout(loadCars, 0); } });
   await loadCars(); pump();
 })();
@@ -2018,16 +2026,24 @@ onConnected = (elm, kind) => { _onConnected(elm, kind); IDENT.state = ''; IDENT.
    ===================================================================== */
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 async function signedUrl(path) { if (!path) return null; const r = await SB.storage.from('car-photos').createSignedUrl(path, 3600); return r.error ? null : r.data.signedUrl; }
-async function renderCars() {
-  const box = $('carList'); if (!box) return;
+async function renderCars() { for (const id of ['carList', 'carList2']) await renderCarsInto($(id)); }
+async function renderCarsInto(box) {
+  if (!box) return;
   if (!USER) { box.innerHTML = '<p class="muted">Sign in to see and set up cars.</p>'; return; }
   if (!SRV_CARS.length) { box.innerHTML = '<p class="muted">No cars yet. Connect to a car and it’s added automatically.</p>'; return; }
-  box.innerHTML = SRV_CARS.map(c => `<div class="carrow" data-id="${c.id}"><span class="thumb" id="th-${c.id}"></span><span class="grow"><b>${esc(c.name)}</b><br>
+  box.innerHTML = SRV_CARS.map(c => `<div class="carrow" data-id="${c.id}"><span class="thumb" data-th="${c.id}"></span><span class="grow"><b>${esc(c.name)}</b><br>
     <span class="muted">${c.registration ? esc(c.registration) + ' · ' : ''}${c.vin ? 'VIN ' + c.vin : 'no VIN yet'}${c.make || c.model_year ? ' · ' + esc([c.make, c.model, c.model_year].filter(Boolean).join(' ')) : ''}</span></span>
     ${c.details && c.details.needsSetup || !c.vin ? '<span class="tag">Set up</span>' : '<span class="tag ok">Edit</span>'}</div>`).join('');
-  for (const c of SRV_CARS) if (c.photo_path) signedUrl(c.photo_path).then(u => { const t = $('th-' + c.id); if (u && t) t.style.backgroundImage = `url("${u}")`; });
+  for (const c of SRV_CARS) if (c.photo_path) signedUrl(c.photo_path).then(u => box.querySelectorAll('.thumb[data-th="' + c.id + '"]').forEach(t => { if (u) t.style.backgroundImage = `url("${u}")`; }));
 }
-$('carList').addEventListener('click', e => { const r = e.target.closest('.carrow'); if (r) openSetup(SRV_CARS.find(c => c.id === r.dataset.id)); });
+for (const id of ['carList', 'carList2']) $(id).addEventListener('click', e => { const r = e.target.closest('.carrow'); if (r) { $('carsSheet').classList.add('hidden'); openSetup(SRV_CARS.find(c => c.id === r.dataset.id)); } });
+/* "Set up car" next to Connect: the car being recorded, or a list to choose from. */
+$('btnSetupTop').onclick = async () => {
+  const cur = REC.extra.carId && SRV_CARS.find(c => c.id === REC.extra.carId);
+  if (cur) return openSetup(cur);
+  await loadCars(); $('carsSheet').classList.remove('hidden');
+};
+$('carsClose').onclick = () => $('carsSheet').classList.add('hidden');
 
 const SET = { car: null, photo: null, plate: null };
 async function openSetup(car) {
