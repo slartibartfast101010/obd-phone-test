@@ -167,6 +167,8 @@ body { display: grid; grid-template-columns: minmax(0, 75fr) minmax(0, 25fr); gr
 #alertList { flex: 1; overflow-y: auto; padding: 4px 8px; }
 .al { display: grid; grid-template-columns: 10px 44px minmax(0, 1fr); gap: 8px; align-items: start; padding: 6px 4px; border-bottom: 1px solid #1A2028; font-size: 12.5px; cursor: pointer; line-height: 1.35; }
 .al:hover { background: #18202A; }
+.al.sel { background: #3A1A1D; box-shadow: inset 3px 0 0 var(--red); }
+.al.sel b { color: #fff; }
 .al .dot { margin-top: 5px; }
 .al .at { font-size: 16px; }
 .al .muted { font-size: 11.5px; }
@@ -272,7 +274,7 @@ body { display: grid; grid-template-columns: minmax(0, 75fr) minmax(0, 25fr); gr
 </section>
 
 <section id="s4" class="sec">
-  <div class="hd"><b>Alerts</b><span id="alertCount">0</span><span class="grow"></span><span class="hint">first rules · click to zoom in</span></div>
+  <div class="hd"><b>Alerts</b><span id="alertCount">0</span><span class="grow"></span><span class="hint">first rules · click to jump there</span></div>
   <div id="alertList"><div class="muted" style="padding:8px 2px">Open a drive to see its alerts.</div></div>
 </section>
 
@@ -1947,8 +1949,10 @@ function applyView() {
   $('vBack').disabled = RP.mode === 'fixed' && !RP.zoom.length;
   renderNav();
 }
-function zoomTo(a, b) { if (b - a < 2) { const m = (a + b) / 2; a = m - 1; b = m + 1; } RP.mode = 'fixed'; RP.zoom.push({ a: Math.max(0, a), b: Math.min(RP.dur, b) }); applyView(); }
-function zoomOut() { if (RP.mode === 'follow') RP.mode = 'fixed'; else RP.zoom.pop(); applyView(); }
+/* After any zoom, the replay goes to the first reading in the new view. */
+function seekViewStart() { const v = view(), e = RP.ev.find(e => e.s >= v.a); rpSeek(e ? e.s : v.a); }
+function zoomTo(a, b) { if (b - a < 2) { const m = (a + b) / 2; a = m - 1; b = m + 1; } RP.mode = 'fixed'; RP.zoom.push({ a: Math.max(0, a), b: Math.min(RP.dur, b) }); applyView(); seekViewStart(); }
+function zoomOut() { if (RP.mode === 'follow') RP.mode = 'fixed'; else RP.zoom.pop(); applyView(); seekViewStart(); }
 function shownRange() { const B = vEnd(performance.now()); return [(B - WIN - RP.base) / 1000, (B - RP.base) / 1000]; }
 
 /* ---------- section 1: hover line, click to seek, drag to zoom, right-click to zoom out ---------- */
@@ -1963,11 +1967,14 @@ for (const id of GRAPHS) {
   cv.addEventListener('pointermove', e => {
     if (!RP.ev.length) return;
     PTR.hover = timeAt(cv, e.clientX); PTR.on = id; VIEW = snapshotAt(PTR.hover);
+    if (id === 'cRpm') cv.style.cursor = !PTR.down && markerAt(cv, e) ? 'pointer' : 'crosshair';
     if (PTR.down) { PTR.sel = { a: PTR.down.s, b: PTR.hover }; if (Math.abs(e.clientX - PTR.down.x) > 4) PTR.down.moved = true; }
   });
   cv.addEventListener('pointerleave', () => { if (!PTR.down) { PTR.hover = null; PTR.on = null; VIEW = null; } });
   cv.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !RP.ev.length) return;
+    const hit = id === 'cRpm' && markerAt(cv, e);
+    if (hit) { selectAlert(hit.i); return; }
     cv.setPointerCapture(e.pointerId);
     PTR.down = { s: timeAt(cv, e.clientX), x: e.clientX, moved: false };
   });
@@ -1987,8 +1994,26 @@ function pill(g, x, y, text, GW) {
   g.fillStyle = '#E6EAF0'; g.beginPath(); g.roundRect ? g.roundRect(left, y, w, 17, 4) : g.rect(left, y, w, 17); g.fill();
   label(g, text, left + w / 2, y + 12.5, '#0B0D10', 'center', 11, 600);
 }
+/* Alert markers: a red disc with an exclamation mark at the alert's time, at the height of the top of the max-torque band. */
+function markerAt(cv, e) {
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  return (RP.markers || []).find(m => Math.hypot(m.x - x, m.y - y) <= 10) || null;
+}
+function drawMarkers(g, X, GW, H) {
+  const y = H - (P.torque ? P.torque[1] : P.zones.high) / P.scaleMax * H;
+  RP.markers = [];
+  RP.alerts.forEach((al, i) => {
+    const x = X(abs(al.a)); if (x < 6 || x > GW + 4) return;
+    RP.markers.push({ x, y, i });
+    if (i === RP.selAlert) { g.beginPath(); g.arc(x, y, 10, 0, 7); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
+    g.beginPath(); g.arc(x, y, 7.5, 0, 7); g.fillStyle = C.red; g.fill();
+    g.strokeStyle = 'rgba(11,13,16,0.9)'; g.lineWidth = 1.5; g.stroke();
+    label(g, '!', x, y + 4, '#fff', 'center', 11, 800);
+  });
+}
 overlay = (g, X, GW, H, id) => {
   if (!RP.ev.length) return;
+  if (id === 'cRpm') drawMarkers(g, X, GW, H);
   if (PTR.sel) {
     const x1 = X(abs(PTR.sel.a)), x2 = X(abs(PTR.sel.b));
     g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(Math.min(x1, x2), 0, Math.abs(x2 - x1), H);
@@ -2136,13 +2161,19 @@ function findAlerts() {
 function renderAlerts() {
   const L = $('alertList');
   if (!RP.alerts.length) { L.innerHTML = '<div class="muted" style="padding:8px 2px">No alerts in this drive.</div>'; return; }
-  L.innerHTML = RP.alerts.map((al, i) => `<div class="al" data-i="${i}"><span class="dot" style="background:${al.c}"></span><span class="num at">${mmss(al.a)}</span><span><b>${al.title}</b><br><span class="muted">${clock(al.a, false)} · ${al.detail}</span></span></div>`).join('');
+  L.innerHTML = RP.alerts.map((al, i) => `<div class="al${i === RP.selAlert ? ' sel' : ''}" data-i="${i}"><span class="dot" style="background:${al.c}"></span><span class="num at">${mmss(al.a)}</span><span><b>${al.title}</b><br><span class="muted">${clock(al.a, false)} · ${al.detail}</span></span></div>`).join('');
   $('alertCount').textContent = RP.alerts.length;
 }
-$('alertList').addEventListener('click', e => {
-  const row = e.target.closest('.al'); if (!row) return; const al = RP.alerts[+row.dataset.i];
-  zoomTo(Math.max(0, al.a - 20), Math.min(RP.dur, al.b + 20)); rpSeek(al.a);
-});
+/* Select an alert (from its marker or the list): move the replay and the white marker to it, and highlight it in both places. */
+function selectAlert(i) {
+  const al = RP.alerts[i]; if (!al) return;
+  RP.selAlert = i;
+  const [a, b] = shownRange();
+  if (RP.mode === 'follow' || al.a < a || al.a > b) { RP.mode = 'fixed'; RP.zoom = []; applyView(); }   // bring it into view
+  rpSeek(al.a); renderAlerts();
+  const row = $('alertList').querySelector('.al.sel'); if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+$('alertList').addEventListener('click', e => { const row = e.target.closest('.al'); if (row) selectAlert(+row.dataset.i); });
 
 /* ---------- loading a drive ---------- */
 function loadDrive({ ev, rec }, name, kind) {
@@ -2154,7 +2185,7 @@ function loadDrive({ ev, rec }, name, kind) {
   WIN = (RP.dur + 2) * 1000; vEnd = () => abs(RP.dur); rpReset(); RP.cum = []; RP.collect = true; rpAdvance(RP.dur); RP.collect = false; RP.thrMin = D.thrMin;
   RP.H = Object.fromEntries(Object.entries(S.hist).map(([k, v]) => [k, v.slice()]));
   RP.FULL = { rpm: (S.hist.rpm || []).slice(), cSpd: (S.hist.speed || []).slice(), cPow: D.hist.power.slice(), cEco: D.hist.econ.slice(), shifts: D.gear.shifts.slice() };
-  RP.alerts = findAlerts(); renderAlerts();
+  RP.alerts = findAlerts(); RP.selAlert = null; renderAlerts();
   applyView();
   const lastRunning = [...ev].reverse().find(e => e.k === 'rpm' && e.v > 0);
   rpReset(); rpSeek(lastRunning ? lastRunning.s : RP.dur);
@@ -2202,7 +2233,7 @@ $('rPlay').onclick = () => rpPlay(!RP.playing);
 document.querySelectorAll('#rSpeed button').forEach(b => b.onclick = () => {
   RP.speed = +b.dataset.s; document.querySelectorAll('#rSpeed button').forEach(x => x.classList.toggle('on', x === b));
 });
-$('vWhole').onclick = () => { RP.mode = 'fixed'; RP.zoom = []; applyView(); };
+$('vWhole').onclick = () => { RP.mode = 'fixed'; RP.zoom = []; applyView(); seekViewStart(); };
 $('vFollow').onclick = () => { RP.mode = 'follow'; applyView(); };
 $('vBack').onclick = () => zoomOut();
 document.addEventListener('keydown', e => {
