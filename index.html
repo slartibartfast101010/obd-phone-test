@@ -567,8 +567,18 @@ class BleTransport {
   get label() { return 'Bluetooth LE'; }
   async open() {
     const slow = setTimeout(() => showMsg('Still waiting for the Bluetooth device list after 20 s. If none appeared: check Bluefy has Bluetooth permission, and that the adapter isn’t connected to the laptop or another app.', 'err'), 20000);
-    try { this.device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SERVICES }); }
-    finally { clearTimeout(slow); }
+    // Some iPhone Bluetooth browsers reject short numeric service IDs or unfamiliar ones, so pass full IDs,
+    // and if the list is refused, retry with fewer services before giving up.
+    const full = u => typeof u === 'number' ? '0000' + u.toString(16).padStart(4, '0') + '-0000-1000-8000-00805f9b34fb' : u;
+    const tries = [BLE_SERVICES.map(full), [0xfff0, 0xffe0, 0x18f0].map(full), [full(0xfff0)]];
+    let lastErr;
+    try {
+      for (const svcs of tries) {
+        try { this.device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: svcs }); lastErr = null; break; }
+        catch (e) { lastErr = e; this._log('BLE device list refused (' + svcs.length + ' services): ' + e.name + ': ' + e.message); if (e.name === 'NotFoundError') break; }
+      }
+    } finally { clearTimeout(slow); }
+    if (lastErr) throw lastErr;
     this.device.addEventListener('gattserverdisconnected', () => { if (!this.closing) this.onClose && this.onClose(); });
     await this._setup();
   }
