@@ -301,7 +301,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">analysis build 11</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">analysis build 12</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="nav">
     <div class="carhead">
       <div id="carPhoto" title="Click to add or change the photo"><img id="carImg" alt="" class="hidden"><div id="carPh"><svg viewBox="0 0 120 50" width="96" height="40" aria-hidden="true"><path d="M8 36 Q8 30 16 28 L34 25 Q44 14 60 13 L80 13 Q92 14 100 24 L110 27 Q114 29 114 35 L114 38 L8 38 Z" fill="none" stroke="#5B6672" stroke-width="2"/><circle cx="32" cy="38" r="7" fill="#12161B" stroke="#5B6672" stroke-width="2"/><circle cx="92" cy="38" r="7" fill="#12161B" stroke="#5B6672" stroke-width="2"/></svg><div>Add photo</div></div></div>
@@ -329,7 +329,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
   <div id="alertList"><div class="muted" style="padding:8px 2px">Open a drive to see its alerts.</div></div>
 </section>
 
-<div id="drop"><div class="box">
+<div id="drop" class="hidden"><div class="box">
   <h2>Add a drive</h2>
   <p>Drag a file from the phone app here, or choose it.<br><b>obd-raw-….csv</b> has every command and reply (best). <b>obd-values-….csv</b> works too.<br>Nothing is uploaded: drives are kept in this browser on this computer, until the server is set up.</p>
   <button class="primary" id="aPick">Choose file…</button>
@@ -2315,9 +2315,9 @@ $('aReset').onclick = () => { if (RP.file) { $('rawBody').scrollTop = 0; openTex
 $('aPick').onclick = () => $('aFile').click();
 $('aFile').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
 ['dragenter', 'dragover'].forEach(n => document.addEventListener(n, e => { e.preventDefault(); $('drop').classList.remove('hidden'); $('drop').classList.add('over'); }));
-document.addEventListener('dragleave', e => { if (!e.relatedTarget) { $('drop').classList.remove('over'); if (RP.ev.length) $('drop').classList.add('hidden'); } });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) { $('drop').classList.remove('over'); $('drop').classList.add('hidden'); } });
 document.addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); openFiles(e.dataTransfer.files); });
-$('drop').addEventListener('click', e => { if (e.target === $('drop') && RP.ev.length) $('drop').classList.add('hidden'); });
+$('drop').addEventListener('click', e => { if (e.target === $('drop')) $('drop').classList.add('hidden'); });
 // a recorded drive, not a live car: the screen reads "connected" so tiles show what wasn't reported
 S.running = true; S.elm = { mil: null, diesel: false }; S.supported = new Set();
 setConn('', 'No drive open');
@@ -2458,7 +2458,7 @@ async function useCar(id) {
   setProfile(CAR.profile, true); await renderCar(); RP.driveId = null; await renderDrives();
   const latest = [...DRIVES].reverse().find(d => !d.archived);
   if (latest) openDrive(latest.id);
-  else { RP.ev = []; $('drop').classList.remove('hidden'); }
+  else { RP.ev = []; $('fileName').textContent = 'No drives for this car yet: Add drive…'; }
 }
 $('carSel').onchange = e => useCar(e.target.value);
 $('carNew').onclick = async () => {
