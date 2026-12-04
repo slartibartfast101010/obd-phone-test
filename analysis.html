@@ -116,26 +116,71 @@ pre#log { max-height: 300px; overflow: auto; font: 11px/1.4 ui-monospace, monosp
 summary { cursor: pointer; font-size: 14px; }
 label.sel { display: flex; align-items: center; gap: 10px; font-size: 14px; flex-wrap: wrap; }
 
-#rbar { display: flex; align-items: center; gap: 8px; flex: none; height: 38px; }
-#rbar button, #rbar select { padding: 4px 10px; font-size: 13px; }
-#rPlay { width: 44px; font-size: 15px !important; }
-#rbar .seg { display: flex; gap: 2px; }
-#rbar .seg button.on { background: #1F6FEB; border-color: #1F6FEB; }
-#ov { position: relative; flex: 1; height: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; touch-action: none; cursor: pointer; min-width: 120px; }
-#ov canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#rTime { font-size: 20px; min-width: 104px; text-align: right; }
+/* ---- analysis workspace: four sections ---- */
+body { display: grid; grid-template-columns: minmax(0, 75fr) minmax(0, 25fr); grid-template-rows: minmax(0, 75fr) minmax(0, 25fr); gap: 8px; padding: 8px 10px; }
+#s1 { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; }
+#s2 { grid-column: 1; grid-row: 2; }
+#s3 { grid-column: 2; grid-row: 1; overflow-y: auto; }
+#s4 { grid-column: 2; grid-row: 2; }
+.sec { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.sec > .hd { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--text-2); flex: none; }
+.sec > .hd b { color: var(--text); font-weight: 600; font-size: 13px; }
+.sec > .hd .grow { flex: 1; }
 #stRec, #btnBleTop, #btnMenu { display: none !important; }
+#pAx { flex: 0 0 26px; border-radius: 4px; }
+#pAx .readout { justify-content: center; padding: 0 10px; }
+#cAx, #cRpm, #cSpd, #cPow, #cEco { cursor: crosshair; touch-action: none; }
+/* section 2 */
+#rawHead, .rr { display: grid; grid-template-columns: 96px 70px 92px minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px; padding: 0 10px; }
+#rawHead { font-size: 11px; color: var(--text-4); padding-top: 4px; padding-bottom: 3px; border-bottom: 1px solid var(--line); flex: none; }
+#rawBody { position: relative; flex: 1; overflow-y: auto; font: 12px/20px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+#rawRows { position: absolute; left: 0; right: 0; top: 0; }
+.rr { position: absolute; left: 0; right: 0; height: 20px; color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.rr > span { overflow: hidden; text-overflow: ellipsis; }
+.rr:hover { background: #18202A; }
+.rr.dim { color: var(--text-4); }
+.rr.cur { background: #1F3A5C; color: #fff; }
+.rr > span:last-child { color: #9FE0B5; font-family: Inter, system-ui, sans-serif; }
+.rr.dim > span:last-child { color: var(--text-4); }
+/* section 3 */
+.nav { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.nav .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.nav button, .nav select { padding: 5px 10px; font-size: 13px; }
+.nav .seg { display: flex; gap: 2px; }
+.nav .seg button.on { background: #1F6FEB; border-color: #1F6FEB; }
+#rPlay { width: 46px; }
+#rTime { font-size: 24px; margin-left: auto; }
+#rClock { font-size: 12px; color: var(--text-3); }
+#ovWrap { position: relative; height: 54px; background: #0E1216; border: 1px solid var(--line); border-radius: 4px; }
+#cOv { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+#vRange { font-size: 12px; color: var(--text-2); }
+.hint { font-size: 11.5px; color: var(--text-4); line-height: 1.4; }
+#fileName { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fileInfo { font-size: 11.5px; color: var(--text-3); }
+#stats { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); column-gap: 8px; row-gap: 3px; font-size: 12.5px; color: var(--text-2); }
+#stats .num { font-size: 16px; color: var(--text); text-align: right; }
+#stats .sh { font-size: 11px; color: var(--text-4); text-align: right; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+#stats .sh:first-child { text-align: left; }
+.nav h4 { margin: 4px 0 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-4); font-weight: 600; }
+/* section 4 */
+#alertList { flex: 1; overflow-y: auto; padding: 4px 8px; }
+.al { display: grid; grid-template-columns: 10px 44px minmax(0, 1fr); gap: 8px; align-items: start; padding: 6px 4px; border-bottom: 1px solid #1A2028; font-size: 12.5px; cursor: pointer; line-height: 1.35; }
+.al:hover { background: #18202A; }
+.al .dot { margin-top: 5px; }
+.al .at { font-size: 16px; }
+.al .muted { font-size: 11.5px; }
+#alertCount { background: #2E3742; border-radius: 9px; padding: 0 7px; font-size: 11px; color: var(--text); }
+/* file drop */
 #drop { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(5,7,9,.9); }
 #drop .box { width: min(560px, 90vw); border: 2px dashed #3A4552; border-radius: 12px; padding: 28px; text-align: center; background: var(--panel); }
 #drop.over .box { border-color: var(--speed); }
 #drop h2 { margin: 0 0 8px; font-size: 20px; }
 #drop p { color: var(--text-3); font-size: 14px; line-height: 1.5; margin: 8px 0 16px; }
-#fileName { font-size: 12px; color: var(--text-3); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-aspect-ratio: 1/1) { #rbar { flex-wrap: wrap; height: auto; } #ov { flex-basis: 100%; height: 40px; order: 5; } }
 </style>
 </head>
 <body>
 
+<div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
@@ -165,6 +210,10 @@ label.sel { display: flex; align-items: center; gap: 10px; font-size: 14px; flex
       </div>
       <div class="graph"><canvas id="cRpm"></canvas></div>
     </div>
+<div class="panel row2" id="pAx">
+      <div class="readout"><span class="lbl">Time</span></div>
+      <div class="graph"><canvas id="cAx"></canvas></div>
+    </div>
     <div class="panel row2" id="pSpd">
       <div class="readout" style="justify-content:flex-start">
         <div class="lbl">Speed · km/h</div>
@@ -192,19 +241,43 @@ label.sel { display: flex; align-items: center; gap: 10px; font-size: 14px; flex
 </div>
 
 <div id="tiles"></div>
-<div id="rbar">
-  <button id="rPlay" class="primary" aria-label="Play">▶</button>
-  <span class="seg" id="rView"><button data-v="whole" class="on">Whole drive</button><button data-v="2">2 min</button></span>
-  <span class="seg" id="rSpeed"><button data-s="1">1×</button><button data-s="5" class="on">5×</button><button data-s="20">20×</button></span>
-  <div id="ov"><canvas id="cOv"></canvas></div>
-  <span id="rTime" class="num">0:00</span>
-  <select id="aProf" aria-label="Engine profile"></select>
-  <button id="aOpen">Open drive…</button>
-  <span id="fileName"></span>
 </div>
+
+<section id="s2" class="sec">
+  <div class="hd"><b id="rawTitle">Raw data</b><span class="grow"></span><span id="rawCount"></span>
+    <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="rawFollow" checked> Follow playhead</label></div>
+  <div id="rawHead"><span>Time</span><span>Drive</span><span>Command</span><span>Reply from the car</span><span>Reading</span></div>
+  <div id="rawBody"><div id="rawSpacer"></div><div id="rawRows"></div></div>
+</section>
+
+<section id="s3" class="sec">
+  <div class="hd"><b>Drive</b><span class="grow"></span><button id="aOpen" style="padding:3px 10px;font-size:12px">Open drive…</button></div>
+  <div class="nav">
+    <div><div id="fileName">No drive open</div><div id="fileInfo"></div></div>
+    <div class="row"><button id="rPlay" class="primary" aria-label="Play">▶</button>
+      <span class="seg" id="rSpeed"><button data-s="1">1×</button><button data-s="5" class="on">5×</button><button data-s="20">20×</button></span>
+      <span class="num" id="rTime">0:00</span></div>
+    <div id="rClock"></div>
+    <div id="ovWrap"><canvas id="cOv"></canvas></div>
+    <h4>View</h4>
+    <div class="row"><span class="seg"><button id="vWhole" class="on">Whole drive</button><button id="vFollow">Follow · 2 min</button></span><button id="vBack" disabled>Zoom out</button></div>
+    <div id="vRange"></div>
+    <div class="hint">On the graphs: hover for the time · click to jump there · drag to zoom in · right-click (or Esc) to zoom out a step. Space plays and pauses; ← → step 10 s.</div>
+    <h4>Engine profile</h4>
+    <div class="row"><select id="aProf" aria-label="Engine profile"></select></div>
+    <h4>Figures</h4>
+    <div id="stats"></div>
+  </div>
+</section>
+
+<section id="s4" class="sec">
+  <div class="hd"><b>Alerts</b><span id="alertCount">0</span><span class="grow"></span><span class="hint">first rules · click to zoom in</span></div>
+  <div id="alertList"><div class="muted" style="padding:8px 2px">Open a drive to see its alerts.</div></div>
+</section>
+
 <div id="drop"><div class="box">
   <h2>Open a drive</h2>
-  <p>Drag a file from the phone app here, or choose it.<br><b>obd-raw-….csv</b> has every reading the car sent (best). <b>obd-values-….csv</b> works too.<br>Nothing is uploaded: the file is read in this browser only.</p>
+  <p>Drag a file from the phone app here, or choose it.<br><b>obd-raw-….csv</b> has every command and reply (best). <b>obd-values-….csv</b> works too.<br>Nothing is uploaded: the file is read in this browser only.</p>
   <button class="primary" id="aPick">Choose file…</button>
   <p id="dropMsg" style="color:#FFB86B;margin-bottom:0"></p>
 </div></div>
@@ -1313,6 +1386,9 @@ function offerExport(files) {
 let WIN = 120000;                         // history window on the graphs: 2 minutes
 let vEnd = now => now;                     // right-hand edge of the graphs (a replay can pin it to the end of the drive)
 let GHOST = null;                          // optional faint full-drive traces, keyed by graph
+let overlay = () => {};                    // optional drawing over each graph (the analysis page's hover line and zoom box)
+let afterFrame = () => {};                 // optional extra drawing each frame
+let FRAME_MS = 66;
 const C = { blue: '#4FA3F7', green: '#2BD46B', yellow: '#FFD23F', red: '#FF4D4D', speed: '#4FC3F7', power: '#E08CFF', econ: '#5FD3C8',
   text: '#E6EAF0', t2: '#C3CAD3', t3: '#A9B2BE', t4: '#8B95A3', grid: '#1E252D', bg: '#0B0D10' };
 
@@ -1474,6 +1550,7 @@ function drawRpm(now) {
   playhead(g, X(now), H);
   const L = last(pts);
   if (L && now - L[0] < 8000) dot(g, Math.min(GW, X(L[0])), Y(L[1]), zone(L[1]).c);
+  overlay(g, X, GW, H, 'cRpm');
 }
 
 /* ---------- a plain history graph with an optional dashed reference line ---------- */
@@ -1491,6 +1568,7 @@ function drawLine(id, pts, now, color, fill, max, ref, extra) {
   playhead(g, X(now), H);
   const L = last(pts);
   if (L && now - L[0] < 8000) dot(g, Math.min(GW, X(L[0])), Y(L[1]), color);
+  overlay(g, X, GW, H, id);
 }
 function playhead(g, x, H) { if (vEnd(performance.now()) === performance.now()) return; g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(Math.round(x) - 0.5, 0, 1, H); }
 const niceMax = (v, step) => Math.max(step, Math.ceil(v / step) * step);
@@ -1584,7 +1662,7 @@ function renderReadouts(now) {
 let lastDraw = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
-  if (ts - lastDraw < 66) return;               // about 15 frames a second is plenty and saves battery
+  if (ts - lastDraw < FRAME_MS) return;               // about 15 frames a second is plenty and saves battery
   lastDraw = ts;
   const now = performance.now();
   for (const k of ['rpm', 'speed']) {
@@ -1601,6 +1679,7 @@ function frame(ts) {
     const s = S.session, avg = s && s.dist > 0.5 && s.fuel > 0 ? s.fuel / s.dist * 100 : null;
     drawLine('cEco', D.hist.econ, now, C.econ, 'rgba(95,211,200,0.12)', 25, avg);
     renderReadouts(now); renderTiles(); renderStatus();
+    afterFrame(now);
   } catch (e) { console.error(e); }
 }
 
@@ -1740,13 +1819,17 @@ listDrives();
 requestAnimationFrame(frame);
 
 /* =====================================================================
-   Analysis: open a recorded drive (raw command log or values table) and replay it in the telemetry screen.
+   Analysis workspace
+   Section 1: telemetry (with time line, hover, click-to-seek, drag-to-zoom, right-click to zoom out)
+   Section 2: raw data viewer   Section 3: navigation and drive figures   Section 4: alerts
    ===================================================================== */
 const realNow = performance.now.bind(performance);
 let VCLOCK = null;
 performance.now = () => VCLOCK != null ? VCLOCK : realNow();
 HIST_SECONDS = 1e7;
+FRAME_MS = 33;
 
+/* ---------- reading files ---------- */
 function parseCsv(text) {
   const rows = []; let row = [], f = '', q = false;
   for (let i = 0; i < text.length; i++) {
@@ -1760,37 +1843,46 @@ function parseCsv(text) {
   if (f !== '' || row.length) { row.push(f); rows.push(row); }
   return rows.filter(r => r.length > 1 || r[0] !== '');
 }
-/* Raw log: one row per command sent to the adapter and the reply. Decode Mode 01 replies and battery voltage. */
-function eventsFromRaw(rows) {
-  const ev = [];
+const fmtVal = (def, v) => def.name + ' ' + (+v.toFixed(def.dp ?? 1)).toLocaleString('en-AU') + ' ' + def.unit;
+/* Raw log: one record per command sent to the adapter and its reply. Mode 01 replies and battery voltage become readings. */
+function fromRaw(rows) {
+  const ev = [], rec = [];
   for (const [time, cmd, resp] of rows) {
     const t = Date.parse(time); if (!isFinite(t)) continue;
-    const c = (cmd || '').trim().toUpperCase();
-    if (c === 'ATRV') { const m = (resp || '').match(/(\d+(\.\d+)?)\s*V/i); if (m) ev.push({ t, k: 'battery', v: +m[1] }); continue; }
-    if (!c.startsWith('01') || c.length < 4) continue;
-    const pid = c.slice(2, 4), def = PIDS[pid]; if (!def) continue;
-    for (const line of (resp || '').split('|')) {
-      const h = line.replace(/\s/g, '').toUpperCase();
-      if (!h.startsWith('41' + pid)) continue;
-      const b = []; for (let i = 4; i + 2 <= h.length; i += 2) b.push(parseInt(h.slice(i, i + 2), 16));
-      const v = def.f(...b); if (Number.isFinite(v)) ev.push({ t, k: def.key, v });
-      break;
+    const c = (cmd || '').trim().toUpperCase(); let dec = '';
+    if (c === 'ATRV') { const m = (resp || '').match(/(\d+(\.\d+)?)\s*V/i); if (m) { ev.push({ t, k: 'battery', v: +m[1] }); dec = 'Battery ' + m[1] + ' V'; } }
+    else if (c.startsWith('01') && c.length >= 4 && PIDS[c.slice(2, 4)]) {
+      const pid = c.slice(2, 4), def = PIDS[pid];
+      for (const line of (resp || '').split('|')) {
+        const h = line.replace(/\s/g, '').toUpperCase();
+        if (!h.startsWith('41' + pid)) continue;
+        const b = []; for (let i = 4; i + 2 <= h.length; i += 2) b.push(parseInt(h.slice(i, i + 2), 16));
+        const v = def.f(...b); if (Number.isFinite(v)) { ev.push({ t, k: def.key, v }); dec = fmtVal(def, v); }
+        break;
+      }
     }
+    rec.push({ t, a: cmd || '', b: resp || '', c: dec });
   }
-  return ev;
+  return { ev, rec };
 }
-/* Values table: four rows a second; keep only the changes, which are the real readings. */
-function eventsFromValues(rows) {
-  const h = rows[0], ti = h.indexOf('time'), ev = [], prev = {};
+/* Values table: four rows a second; only the changes are real readings. */
+function fromValues(rows) {
+  const h = rows[0], ti = h.indexOf('time'), ev = [], rec = [], prev = {};
   const keys = h.map((k, j) => [k, j]).filter(([k]) => REC_KEYS.includes(k));
+  const defOf = k => PIDS[KEY_TO_PID[k]] || (k === 'battery' ? { name: 'Battery', unit: 'V', dp: 1 } : { name: k, unit: '', dp: 2 });
   for (const r of rows.slice(1)) {
     const t = Date.parse(r[ti]); if (!isFinite(t)) continue;
-    for (const [k, j] of keys) { if (r[j] === '' || r[j] == null) continue; const v = +r[j]; if (v !== prev[k]) { ev.push({ t, k, v }); prev[k] = v; } }
+    const ch = [];
+    for (const [k, j] of keys) { if (r[j] === '' || r[j] == null) continue; const v = +r[j]; if (v !== prev[k]) { ev.push({ t, k, v }); prev[k] = v; ch.push([k, v]); } }
+    if (ch.length) rec.push({ t, a: 'values', b: ch.map(([k, v]) => k + '=' + v).join('  '), c: ch.map(([k, v]) => fmtVal(defOf(k), v)).join(' · ') });
   }
-  return ev;
+  return { ev, rec };
 }
 
-const RP = { ev: [], t0: 0, dur: 0, i: 0, vt: 0, playing: false, speed: 5, base: 1e7, FULL: null, whole: true, name: '' };
+/* ---------- replay engine on a virtual clock ---------- */
+const RP = { ev: [], rec: [], t0: 0, dur: 0, i: 0, vt: 0, playing: false, speed: 5, base: 1e7, FULL: null, H: {}, name: '', kind: '',
+  mode: 'fixed', zoom: [], alerts: [] };
+const abs = s => RP.base + s * 1000;
 function rpReset() {
   S.values = {}; S.hist = {}; S.shown = {}; resetDerived();
   VCLOCK = RP.base;
@@ -1799,91 +1891,280 @@ function rpReset() {
 }
 function rpAdvance(to) {
   const E = RP.ev;
-  while (RP.i < E.length && E[RP.i].s <= to) { const e = E[RP.i]; VCLOCK = RP.base + e.s * 1000; setValue(e.k, e.v); RP.i++; }
-  RP.vt = Math.max(0, Math.min(to, RP.dur)); VCLOCK = RP.base + RP.vt * 1000;
+  while (RP.i < E.length && E[RP.i].s <= to) { const e = E[RP.i]; VCLOCK = abs(e.s); setValue(e.k, e.v); RP.i++; }
+  RP.vt = Math.max(0, Math.min(to, RP.dur)); VCLOCK = abs(RP.vt);
 }
-function rpSeek(to) { to = Math.max(0, Math.min(RP.dur, to)); if (to < RP.vt) rpReset(); rpAdvance(to); }
+function rpSeek(to) { to = Math.max(0, Math.min(RP.dur, to)); if (to < RP.vt) rpReset(); rpAdvance(to); RAW.jump = true; RAW.userScroll = -1e9; }
 function rpPlay(on) { if (!RP.ev.length) return; RP.playing = on; $('rPlay').textContent = on ? '❚❚' : '▶'; if (on && RP.vt >= RP.dur) rpSeek(0); }
-function setView(whole) {
-  RP.whole = whole;
-  WIN = whole ? (RP.dur + 2) * 1000 : 120000; GHOST = whole ? RP.FULL : null;
-  vEnd = whole ? (() => RP.base + (RP.dur + 2) * 1000) : (n => n);
-  document.querySelectorAll('#rView button').forEach(x => x.classList.toggle('on', (x.dataset.v === 'whole') === whole));
+
+/* ---------- views: whole drive, a zoomed range (a stack, so right-click steps back), or following the playhead ---------- */
+function view() { return RP.zoom.length ? RP.zoom[RP.zoom.length - 1] : { a: 0, b: RP.dur }; }
+function applyView() {
+  if (RP.mode === 'follow') { WIN = 120000; vEnd = n => n; GHOST = null; }
+  else { const v = view(); WIN = Math.max(1000, (v.b - v.a) * 1000); vEnd = () => abs(v.b); GHOST = RP.FULL; }
+  $('vWhole').classList.toggle('on', RP.mode === 'fixed' && !RP.zoom.length);
+  $('vFollow').classList.toggle('on', RP.mode === 'follow');
+  $('vBack').disabled = RP.mode === 'fixed' && !RP.zoom.length;
+  renderNav();
 }
-function loadDrive(ev, name, kind) {
+function zoomTo(a, b) { if (b - a < 2) { const m = (a + b) / 2; a = m - 1; b = m + 1; } RP.mode = 'fixed'; RP.zoom.push({ a: Math.max(0, a), b: Math.min(RP.dur, b) }); applyView(); }
+function zoomOut() { if (RP.mode === 'follow') RP.mode = 'fixed'; else RP.zoom.pop(); applyView(); }
+function shownRange() { const B = vEnd(performance.now()); return [(B - WIN - RP.base) / 1000, (B - RP.base) / 1000]; }
+
+/* ---------- section 1: hover line, click to seek, drag to zoom, right-click to zoom out ---------- */
+const PTR = { hover: null, down: null, sel: null, on: null };
+const GRAPHS = ['cRpm', 'cAx', 'cSpd', 'cPow', 'cEco'];
+function timeAt(cv, clientX) {
+  const r = cv.getBoundingClientRect(), GW = r.width - 10, [a, b] = shownRange();
+  return a + Math.max(0, Math.min(1, (clientX - r.left) / GW)) * (b - a);
+}
+for (const id of GRAPHS) {
+  const cv = $(id);
+  cv.addEventListener('pointermove', e => {
+    if (!RP.ev.length) return;
+    PTR.hover = timeAt(cv, e.clientX); PTR.on = id;
+    if (PTR.down) { PTR.sel = { a: PTR.down.s, b: PTR.hover }; if (Math.abs(e.clientX - PTR.down.x) > 4) PTR.down.moved = true; }
+  });
+  cv.addEventListener('pointerleave', () => { if (!PTR.down) { PTR.hover = null; PTR.on = null; } });
+  cv.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !RP.ev.length) return;
+    cv.setPointerCapture(e.pointerId);
+    PTR.down = { s: timeAt(cv, e.clientX), x: e.clientX, moved: false };
+  });
+  cv.addEventListener('pointerup', e => {
+    if (e.button !== 0 || !PTR.down) return;
+    const d = PTR.down, s = timeAt(cv, e.clientX); PTR.down = null; PTR.sel = null;
+    if (d.moved) zoomTo(Math.min(d.s, s), Math.max(d.s, s)); else rpSeek(s);
+  });
+  cv.addEventListener('contextmenu', e => { e.preventDefault(); if (RP.ev.length) zoomOut(); });
+}
+const clock = (s, sec = true) => new Date(RP.t0 + s * 1000).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', ...(sec ? { second: '2-digit' } : {}) });
+const mmss = s => (s < 0 ? '−' : '') + Math.floor(Math.abs(s) / 60) + ':' + String(Math.floor(Math.abs(s) % 60)).padStart(2, '0');
+const tenth = s => String(Math.floor((Math.abs(s) % 1) * 10));
+function pill(g, x, y, text, GW) {
+  g.font = '600 11px Inter, system-ui, sans-serif'; const w = g.measureText(text).width + 12;
+  const left = Math.max(2, Math.min(GW - w - 2, x - w / 2));
+  g.fillStyle = '#E6EAF0'; g.beginPath(); g.roundRect ? g.roundRect(left, y, w, 17, 4) : g.rect(left, y, w, 17); g.fill();
+  label(g, text, left + w / 2, y + 12.5, '#0B0D10', 'center', 11, 600);
+}
+overlay = (g, X, GW, H, id) => {
+  if (!RP.ev.length) return;
+  if (PTR.sel) {
+    const x1 = X(abs(PTR.sel.a)), x2 = X(abs(PTR.sel.b));
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(Math.min(x1, x2), 0, Math.abs(x2 - x1), H);
+    g.fillStyle = '#fff'; g.fillRect(Math.round(x1) - 0.5, 0, 1.5, H);
+  }
+  if (PTR.hover != null) {
+    const x = X(abs(PTR.hover));
+    g.fillStyle = '#fff'; g.fillRect(Math.round(x) - 0.5, 0, 1.5, H);
+    if (id === PTR.on && id !== 'cAx') pill(g, x, 4, clock(PTR.hover) + ' · ' + mmss(PTR.hover), GW);
+  }
+};
+
+/* ---------- the time line under the engine-speed graph ---------- */
+function drawAxis(now) {
+  const { g, W, H } = fit($('cAx')), GW = W - 10;
+  if (!RP.ev.length) return;
+  const B = vEnd(now), A = B - WIN, X = t => GW * (t - A) / WIN, span = WIN / 1000;
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600].find(s => span / s <= 8) || 7200;
+  g.fillStyle = '#2E3742'; g.fillRect(0, 0, GW, 1);
+  const s0 = Math.ceil(((A - RP.base) / 1000) / step) * step;
+  for (let s = s0; abs(s) <= B; s += step) {
+    const x = X(abs(s)); if (x < 0) continue;
+    g.fillStyle = '#5B6672'; g.fillRect(Math.round(x), 0, 1, 6);
+    label(g, clock(s, step < 60), x, 18, C.t3, x < 30 ? 'left' : x > GW - 30 ? 'right' : 'center', 10.5);
+  }
+  for (const al of RP.alerts) { const x = X(abs(al.a)); if (x >= 0 && x <= GW) { g.fillStyle = al.c; g.fillRect(Math.round(x) - 1, 0, 3, 7); } }
+  playhead(g, X(now), H);
+  overlay(g, X, GW, H, 'cAx');
+  if (PTR.hover != null && PTR.on) pill(g, X(abs(PTR.hover)), 3, clock(PTR.hover) + ' · ' + mmss(PTR.hover), GW);
+}
+
+/* ---------- section 2: raw data viewer (only the rows in sight are drawn, so long drives scroll smoothly) ---------- */
+const RAW = { rowH: 20, jump: true, userScroll: -1e9, cur: -1 };
+function recIndexAt(s) { const R = RP.rec; let lo = 0, hi = R.length - 1, k = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (R[m].s <= s) { k = m; lo = m + 1; } else hi = m - 1; } return k; }
+$('rawBody').addEventListener('scroll', () => { if (Math.abs($('rawBody').scrollTop - (RAW.setTo ?? -1e9)) > 2) RAW.userScroll = realNow(); });
+$('rawBody').addEventListener('wheel', () => { RAW.userScroll = realNow(); });
+$('rawBody').addEventListener('click', e => { const row = e.target.closest('.rr'); if (row) { rpSeek(RP.rec[+row.dataset.i].s); RAW.jump = false; RAW.userScroll = realNow(); } });
+function renderRaw() {
+  const body = $('rawBody'), R = RP.rec;
+  $('rawSpacer').style.height = R.length * RAW.rowH + 'px';
+  const cur = recIndexAt(RP.vt);
+  const follow = $('rawFollow').checked && (RAW.jump || RP.playing) && realNow() - RAW.userScroll > 2500;
+  if (follow && cur >= 0) { const top = cur * RAW.rowH - body.clientHeight / 2; if (Math.abs(body.scrollTop - top) > RAW.rowH) { body.scrollTop = Math.max(0, top); RAW.setTo = body.scrollTop; } }
+  RAW.jump = false;
+  const first = Math.max(0, Math.floor(body.scrollTop / RAW.rowH) - 5), last = Math.min(R.length, first + Math.ceil(body.clientHeight / RAW.rowH) + 10);
+  const key = first + ':' + last + ':' + cur;
+  if (RAW.key === key) return; RAW.key = key;
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  let html = '';
+  for (let i = first; i < last; i++) {
+    const r = R[i];
+    html += `<div class="rr${i === cur ? ' cur' : ''}${r.c ? '' : ' dim'}" data-i="${i}" style="top:${i * RAW.rowH}px"><span>${clock(r.s)}</span><span>${mmss(r.s)}.${tenth(r.s)}</span><span>${esc(r.a)}</span><span>${esc(r.b)}</span><span>${esc(r.c)}</span></div>`;
+  }
+  $('rawRows').innerHTML = html;
+  $('rawCount').textContent = (cur + 1).toLocaleString() + ' of ' + R.length.toLocaleString() + ' records';
+}
+
+/* ---------- section 3: navigation and drive figures ---------- */
+function statsFor(a, b) {
+  const H = RP.H, inR = p => { const s = (p[0] - RP.base) / 1000; return s >= a && s <= b; };
+  const integ = (pts, f) => { let sum = 0; for (let i = 1; i < pts.length; i++) { const dt = Math.min(5, (pts[i][0] - pts[i - 1][0]) / 1000); sum += f(pts[i - 1][1]) * dt; } return sum; };
+  const sp = (H.speed || []).filter(inR), rp = (H.rpm || []).filter(inR), mf = (H.maf || []).filter(inR);
+  const dist = integ(sp, v => v / 3600), moving = integ(sp, v => v > 2 ? 1 : 0);
+  const petrol = P.fuel === 'petrol';
+  const fuel = petrol ? integ(mf, m => m * 3600 / (14.7 * 745) / 3600) : null;
+  const mx = pts => pts.length ? Math.max(...pts.map(p => p[1])) : null;
+  const cool = (H.coolant || []).filter(inR), bat = (H.battery || []).filter(inR);
+  return [
+    ['Time', mmss(b - a)],
+    ['Distance', dist.toFixed(1) + ' km'],
+    ['Moving', mmss(moving)],
+    ['Average speed (moving)', moving > 5 ? Math.round(dist / (moving / 3600)) + ' km/h' : '—'],
+    ['Top speed', mx(sp) != null ? mx(sp) + ' km/h' : '—'],
+    ['Max revs', mx(rp) != null ? fmt0(mx(rp)) + ' rpm' : '—'],
+    ['Peak power (est.)', petrol && mf.length ? fmt0(mx(mf) * 0.9) + ' kW' : '—'],
+    ['Fuel used (est.)', fuel != null && mf.length ? fuel.toFixed(2) + ' L' : '—'],
+    ['Economy (est.)', fuel != null && dist > 0.3 ? (fuel / dist * 100).toFixed(1) + ' L/100 km' : '—'],
+    ['Coolant max', mx(cool) != null ? fmt0(mx(cool)) + ' °C' : '—'],
+    ['Battery', bat.length ? Math.min(...bat.map(p => p[1])).toFixed(1) + '–' + mx(bat).toFixed(1) + ' V' : '—'],
+    ['Readings', RP.ev.filter(e => e.s >= a && e.s <= b).length.toLocaleString()],
+  ];
+}
+function renderNav() {
+  if (!RP.ev.length) return;
+  const [a, b] = RP.mode === 'follow' ? [Math.max(0, RP.vt - 120), RP.vt] : [view().a, view().b];
+  $('vRange').textContent = (RP.mode === 'follow' ? 'Following the playhead · last 2 min' : RP.zoom.length ? 'Zoomed (' + RP.zoom.length + (RP.zoom.length > 1 ? ' steps' : ' step') + ')' : 'Whole drive') + ' · ' + clock(a) + ' – ' + clock(b);
+  const whole = statsFor(0, RP.dur), inView = statsFor(a, b);
+  $('stats').innerHTML = '<div class="sh"></div><div class="sh">Drive</div><div class="sh">In view</div>' +
+    whole.map(([k, v], i) => `<div>${k}</div><div class="num">${v}</div><div class="num">${inView[i][1]}</div>`).join('');
+}
+function drawOverview() {
+  const { g, W, H } = fit($('cOv'));
+  if (!RP.ev.length) return;
+  const X = s => s / RP.dur * W;
+  const trace = (pts, max, style, w) => { g.beginPath(); pts.forEach(([t, v], i) => { const x = X((t - RP.base) / 1000), y = H - 3 - Math.min(v, max) / max * (H - 6); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.strokeStyle = style; g.lineWidth = w; g.stroke(); };
+  trace(RP.H.speed || [], Math.max(120, ...(RP.H.speed || []).map(p => p[1])), C.speed, 1.5);
+  trace(RP.H.rpm || [], P.scaleMax, 'rgba(43,212,107,0.5)', 1);
+  const [a, b] = shownRange();
+  if (RP.mode === 'follow' || RP.zoom.length) {
+    g.fillStyle = 'rgba(11,13,16,0.6)'; g.fillRect(0, 0, X(Math.max(0, a)), H); g.fillRect(X(b), 0, W - X(b), H);
+    g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 1; g.strokeRect(X(Math.max(0, a)) + .5, .5, X(b) - X(Math.max(0, a)) - 1, H - 1);
+  }
+  for (const al of RP.alerts) { g.fillStyle = al.c; g.fillRect(Math.round(X(al.a)) - 1, 0, 3, 6); }
+  g.fillStyle = '#fff'; g.fillRect(X(RP.vt) - 1, 0, 2, H);
+  $('rTime').textContent = mmss(RP.vt) + ' / ' + mmss(RP.dur);
+  $('rClock').textContent = new Date(RP.t0 + RP.vt * 1000).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+}
+{
+  const ov = $('cOv'); let drag = false;
+  const at = e => { if (!RP.ev.length) return; const r = ov.getBoundingClientRect(); rpSeek((e.clientX - r.left) / r.width * RP.dur); };
+  ov.addEventListener('pointerdown', e => { if (e.button) return; drag = true; ov.setPointerCapture(e.pointerId); at(e); });
+  ov.addEventListener('pointermove', e => drag && at(e));
+  ov.addEventListener('pointerup', () => drag = false);
+}
+
+/* ---------- section 4: alerts (first rules, to be tuned on recorded drives) ---------- */
+function findAlerts() {
+  const H = RP.H, out = [], sec = p => (p[0] - RP.base) / 1000;
+  const episodes = (pts, test, gap = 3) => {
+    const eps = []; let cur = null;
+    for (const p of pts) {
+      if (test(p)) { const s = sec(p); if (cur && s - cur.b <= gap) { cur.b = s; cur.pts.push(p); } else { cur = { a: s, b: s, pts: [p] }; eps.push(cur); } }
+    }
+    return eps;
+  };
+  const add = (eps, c, title, detail, minDur = 0) => eps.filter(e => e.b - e.a >= minDur).forEach(e => out.push({ a: e.a, b: e.b, c, title, detail: detail(e) }));
+  const maxOf = e => Math.max(...e.pts.map(p => p[1])), minOf = e => Math.min(...e.pts.map(p => p[1]));
+  const dur = e => e.b > e.a ? ' for ' + Math.round(e.b - e.a) + ' s' : '';
+  add(episodes(H.rpm || [], p => p[1] >= P.zones.warn), C.red, 'Revs in the red zone', e => 'up to ' + fmt0(maxOf(e)) + ' rpm' + dur(e));
+  add(episodes(H.coolant || [], p => p[1] >= P.cool.tooHot), C.red, 'Coolant too hot', e => 'up to ' + fmt0(maxOf(e)) + ' °C' + dur(e));
+  add(episodes(H.coolant || [], p => p[1] >= P.cool.hot && p[1] < P.cool.tooHot, 10), C.yellow, 'Coolant hot', e => 'up to ' + fmt0(maxOf(e)) + ' °C' + dur(e));
+  const running = s => { const r = (H.rpm || []).filter(p => Math.abs(sec(p) - s) < 5); return r.length && r.every(p => p[1] > 600); };
+  add(episodes((H.battery || []).filter(p => running(sec(p))), p => p[1] < 13.0, 30), C.yellow, 'Battery not charging', e => 'down to ' + minOf(e).toFixed(1) + ' V with the engine running' + dur(e), 10);
+  if (H.stft) {
+    const lt = H.ltft || [];
+    const tot = H.stft.map(p => { let l = 0; for (let i = lt.length - 1; i >= 0; i--) if (lt[i][0] <= p[0]) { l = lt[i][1]; break; } return [p[0], p[1] + l]; });
+    add(episodes(tot, p => Math.abs(p[1]) > 10, 10), C.yellow, 'Fuel mixture off', e => 'total trim ' + (maxOf(e) > 10 ? '+' + maxOf(e).toFixed(1) : minOf(e).toFixed(1)) + ' %' + dur(e));
+  }
+  for (let i = 1; i < RP.ev.length; i++) { const g = RP.ev[i].s - RP.ev[i - 1].s; if (g > 5) out.push({ a: RP.ev[i - 1].s, b: RP.ev[i].s, c: C.t4, title: 'No data for ' + Math.round(g) + ' s', detail: 'adapter dropout, or the engine was off' }); }
+  return out.sort((x, y) => x.a - y.a);
+}
+function renderAlerts() {
+  const L = $('alertList');
+  if (!RP.alerts.length) { L.innerHTML = '<div class="muted" style="padding:8px 2px">No alerts in this drive.</div>'; return; }
+  L.innerHTML = RP.alerts.map((al, i) => `<div class="al" data-i="${i}"><span class="dot" style="background:${al.c}"></span><span class="num at">${mmss(al.a)}</span><span><b>${al.title}</b><br><span class="muted">${clock(al.a, false)} · ${al.detail}</span></span></div>`).join('');
+  $('alertCount').textContent = RP.alerts.length;
+}
+$('alertList').addEventListener('click', e => {
+  const row = e.target.closest('.al'); if (!row) return; const al = RP.alerts[+row.dataset.i];
+  zoomTo(Math.max(0, al.a - 20), Math.min(RP.dur, al.b + 20)); rpSeek(al.a);
+});
+
+/* ---------- loading a drive ---------- */
+function loadDrive({ ev, rec }, name, kind) {
   ev.sort((a, b) => a.t - b.t);
   if (ev.length < 10) { $('dropMsg').textContent = 'No readings found in ' + name + '. Is it a file from the phone app?'; return false; }
-  RP.t0 = ev[0].t; ev.forEach(e => e.s = (e.t - RP.t0) / 1000);
-  RP.ev = ev; RP.dur = ev[ev.length - 1].s; RP.name = name;
-  // one pass over the whole drive for the faint full-drive traces
-  WIN = (RP.dur + 2) * 1000; rpReset(); rpAdvance(RP.dur);
+  RP.t0 = ev[0].t; ev.forEach(e => e.s = (e.t - RP.t0) / 1000); rec.forEach(r => r.s = (r.t - RP.t0) / 1000);
+  RP.ev = ev; RP.rec = rec; RP.dur = ev[ev.length - 1].s; RP.name = name; RP.kind = kind; RP.zoom = []; RP.mode = 'fixed';
+  // one pass over the whole drive: faint full-drive traces, figures and alerts
+  WIN = (RP.dur + 2) * 1000; vEnd = () => abs(RP.dur); rpReset(); rpAdvance(RP.dur);
+  RP.H = Object.fromEntries(Object.entries(S.hist).map(([k, v]) => [k, v.slice()]));
   RP.FULL = { rpm: (S.hist.rpm || []).slice(), cSpd: (S.hist.speed || []).slice(), cPow: D.hist.power.slice(), cEco: D.hist.econ.slice() };
-  RP.ovSpd = (S.hist.speed || []).map(([t, v]) => [(t - RP.base) / 1000, v]); RP.ovRpm = (S.hist.rpm || []).map(([t, v]) => [(t - RP.base) / 1000, v]);
-  setView(true);
+  RP.alerts = findAlerts(); renderAlerts();
+  applyView();
   const lastRunning = [...ev].reverse().find(e => e.k === 'rpm' && e.v > 0);
   rpReset(); rpSeek(lastRunning ? lastRunning.s : RP.dur);
-  const when = new Date(RP.t0).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-  $('fileName').textContent = name; $('fileName').title = name + ' · ' + ev.length.toLocaleString() + ' readings (' + kind + ')';
+  const when = new Date(RP.t0).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  $('fileName').textContent = name; $('fileInfo').textContent = when + ' · ' + kind + ' · ' + rec.length.toLocaleString() + ' records, ' + ev.length.toLocaleString() + ' readings';
+  $('rawTitle').textContent = kind === 'raw log' ? 'Raw data · every command and reply' : 'Recorded values · changes only (open the raw file for full detail)';
   setConn('ok', when);
   $('drop').classList.add('hidden'); $('dropMsg').textContent = '';
   document.title = 'Drive · ' + when + ' · analysis';
+  RAW.key = null; RAW.jump = true;
   return true;
 }
 async function openFiles(files) {
   files = [...files].filter(f => /\.csv$/i.test(f.name) || f.type === 'text/csv');
   if (!files.length) { $('dropMsg').textContent = 'That isn’t a CSV file.'; return; }
-  // prefer the raw log when both files of a drive are given
-  files.sort((a, b) => (/raw/i.test(b.name) ? 1 : 0) - (/raw/i.test(a.name) ? 1 : 0));
+  files.sort((a, b) => (/raw/i.test(b.name) ? 1 : 0) - (/raw/i.test(a.name) ? 1 : 0));   // prefer the raw log
   for (const f of files) {
     const rows = parseCsv(await f.text()); if (!rows.length) continue;
     const h = rows[0].map(s => s.trim().replace(/^﻿/, ''));
-    if (h[0] === 'time' && h[1] === 'command') { if (loadDrive(eventsFromRaw(rows.slice(1)), f.name, 'raw log')) return; }
-    else if (h[0] === 'time' && h.includes('rpm')) { rows[0] = h; if (loadDrive(eventsFromValues(rows), f.name, 'values table')) return; }
+    if (h[0] === 'time' && h[1] === 'command') { if (loadDrive(fromRaw(rows.slice(1)), f.name, 'raw log')) return; }
+    else if (h[0] === 'time' && h.includes('rpm')) { rows[0] = h; if (loadDrive(fromValues(rows), f.name, 'values table')) return; }
     else $('dropMsg').textContent = f.name + ' isn’t a drive file from the phone app (a full scan, perhaps?).';
   }
 }
 
+/* ---------- wiring ---------- */
 let rpLast = realNow();
 setInterval(() => {
   const n = realNow(), dt = (n - rpLast) / 1000; rpLast = n;
   if (RP.playing) { rpAdvance(RP.vt + dt * RP.speed); if (RP.vt >= RP.dur) rpPlay(false); }
 }, 50);
-const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-function drawOverview() {
-  const { g, W, H } = fit($('cOv'));
-  if (!RP.ev.length) return;
-  const X = t => t / RP.dur * W, px = X(RP.vt);
-  const trace = (pts, max, style, w) => { g.beginPath(); pts.forEach(([t, v], i) => { const x = X(t), y = H - 3 - Math.min(v, max) / max * (H - 6); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.strokeStyle = style; g.lineWidth = w; g.stroke(); };
-  trace(RP.ovSpd, Math.max(120, S.session ? S.session.vmax : 0), C.speed, 1.5);
-  trace(RP.ovRpm, P.scaleMax, 'rgba(43,212,107,0.45)', 1);
-  g.fillStyle = 'rgba(11,13,16,0.55)'; g.fillRect(px, 0, W - px, H);
-  if (!RP.whole) { const a = Math.max(0, X(RP.vt - 120)); g.fillStyle = 'rgba(79,195,247,0.10)'; g.fillRect(a, 0, px - a, H); }
-  g.fillStyle = '#fff'; g.fillRect(px - 1, 0, 2, H);
-  $('rTime').textContent = mmss(RP.vt) + ' / ' + mmss(RP.dur);
-  $('connText').textContent = new Date(RP.t0 + RP.vt * 1000).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' });
-}
-(function rpLoop() { requestAnimationFrame(rpLoop); try { drawOverview(); } catch (e) {} })();
-{
-  const ov = $('ov'); let drag = false;
-  const at = e => { if (!RP.ev.length) return; const b = ov.getBoundingClientRect(); rpSeek((e.clientX - b.left) / b.width * RP.dur); };
-  ov.addEventListener('pointerdown', e => { drag = true; ov.setPointerCapture(e.pointerId); at(e); });
-  ov.addEventListener('pointermove', e => drag && at(e));
-  ov.addEventListener('pointerup', () => drag = false);
-}
+let navT = 0;
+afterFrame = now => {
+  drawAxis(now); renderRaw(); drawOverview();
+  if (RP.mode === 'follow' && realNow() - navT > 1000) { navT = realNow(); renderNav(); }
+};
 $('rPlay').onclick = () => rpPlay(!RP.playing);
 document.querySelectorAll('#rSpeed button').forEach(b => b.onclick = () => {
   RP.speed = +b.dataset.s; document.querySelectorAll('#rSpeed button').forEach(x => x.classList.toggle('on', x === b));
 });
-document.querySelectorAll('#rView button').forEach(b => b.onclick = () => setView(b.dataset.v === 'whole'));
+$('vWhole').onclick = () => { RP.mode = 'fixed'; RP.zoom = []; applyView(); };
+$('vFollow').onclick = () => { RP.mode = 'follow'; applyView(); };
+$('vBack').onclick = () => zoomOut();
 document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'SELECT') return;
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
   if (e.code === 'Space') { e.preventDefault(); rpPlay(!RP.playing); }
   if (e.code === 'ArrowRight') rpSeek(RP.vt + (e.shiftKey ? 60 : 10));
   if (e.code === 'ArrowLeft') rpSeek(RP.vt - (e.shiftKey ? 60 : 10));
+  if (e.code === 'Escape' || e.code === 'Backspace') { if (RP.ev.length) zoomOut(); }
 });
 $('aProf').innerHTML = $('profSel').innerHTML;
 $('aProf').value = $('profSel').value;
-$('aProf').onchange = e => { setProfile(e.target.value); if (RP.ev.length) loadDrive(RP.ev.map(x => ({ t: x.t, k: x.k, v: x.v })), RP.name, 'reloaded'); };
+$('aProf').onchange = e => { setProfile(e.target.value); if (RP.ev.length) { const z = RP.zoom.slice(), m = RP.mode, vt = RP.vt; loadDrive({ ev: RP.ev.map(x => ({ t: x.t, k: x.k, v: x.v })), rec: RP.rec }, RP.name, RP.kind); RP.zoom = z; RP.mode = m; applyView(); rpSeek(vt); } };
 $('aOpen').onclick = () => $('aFile').click();
 $('aPick').onclick = () => $('aFile').click();
 $('aFile').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
