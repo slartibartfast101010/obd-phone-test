@@ -126,7 +126,7 @@ label.sel { display: flex; align-items: center; gap: 10px; font-size: 14px; flex
 .fl button { margin-left: 8px; }
 #suVin { font-family: ui-monospace, Menlo, monospace; letter-spacing: .08em; }
 .pv { display: block; max-width: 100%; max-height: 200px; margin-top: 8px; border-radius: 6px; border: 1px solid var(--line); }
-#suCands { display: flex; flex-wrap: wrap; gap: 6px; } .cand { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+#suCands, .cands { display: flex; flex-wrap: wrap; gap: 6px; } #suRego { font-family: ui-monospace, Menlo, monospace; letter-spacing: .08em; } .cand { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
 .carrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; font-size: 14px; }
 .carrow .grow { flex: 1; min-width: 0; } .carrow .muted { font-size: 12px; }
 .thumb { width: 56px; height: 40px; border-radius: 5px; background: #0E1216 center/cover no-repeat; border: 1px solid var(--line); flex: none; }
@@ -267,6 +267,9 @@ label.sel { display: flex; align-items: center; gap: 10px; font-size: 14px; flex
   <label class="fl">Name<input id="suName" placeholder="e.g. Audi A4 Cabriolet 2008"></label>
   <div class="fl">Photo of the car <button id="suPhotoBtn">Take or choose a photo</button></div>
   <img id="suPhotoImg" class="pv hidden" alt="">
+  <p class="muted" style="margin:4px 0">Take it with the number plate visible: the app reads the plate from it.</p>
+  <label class="fl">Number plate<input id="suRego" maxlength="9" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. 123ABC"></label>
+  <p class="muted" id="suRegoInfo" style="margin:4px 0"></p><div id="suRegoCands" class="cands"></div>
   <div class="fl">VIN plate <button id="suPlateBtn" class="primary">Photograph the VIN plate</button></div>
   <p class="muted" style="margin:4px 0">Usually at the bottom of the windscreen (driver’s side, read from outside), on a door pillar, or on the plate in the engine bay. Get close, straight on, no glare.</p>
   <img id="suPlateImg" class="pv hidden" alt="">
@@ -1873,7 +1876,7 @@ function renderServer() {
 async function loadCars() {
   SRV_CARS = [];
   if (USER) {
-    const r = await SB.from('cars').select('id,name,profile,vin,make,model,model_year,details,photo_path,plate_photo_path,fleet_id,fleets(name)').order('created_at');
+    const r = await SB.from('cars').select('id,name,profile,vin,registration,make,model,model_year,details,photo_path,plate_photo_path,fleet_id,fleets(name)').order('created_at');
     if (!r.error) SRV_CARS = r.data; else logLine('Couldn’t load cars: ' + r.error.message);
     const f = await SB.from('fleet_members').select('fleet_id').eq('user_id', USER.id); MY_FLEETS = f.error ? [] : f.data.map(x => x.fleet_id);
   }
@@ -2020,7 +2023,7 @@ async function renderCars() {
   if (!USER) { box.innerHTML = '<p class="muted">Sign in to see and set up cars.</p>'; return; }
   if (!SRV_CARS.length) { box.innerHTML = '<p class="muted">No cars yet. Connect to a car and it’s added automatically.</p>'; return; }
   box.innerHTML = SRV_CARS.map(c => `<div class="carrow" data-id="${c.id}"><span class="thumb" id="th-${c.id}"></span><span class="grow"><b>${esc(c.name)}</b><br>
-    <span class="muted">${c.vin ? 'VIN ' + c.vin : 'no VIN yet'}${c.make || c.model_year ? ' · ' + esc([c.make, c.model, c.model_year].filter(Boolean).join(' ')) : ''}</span></span>
+    <span class="muted">${c.registration ? esc(c.registration) + ' · ' : ''}${c.vin ? 'VIN ' + c.vin : 'no VIN yet'}${c.make || c.model_year ? ' · ' + esc([c.make, c.model, c.model_year].filter(Boolean).join(' ')) : ''}</span></span>
     ${c.details && c.details.needsSetup || !c.vin ? '<span class="tag">Set up</span>' : '<span class="tag ok">Edit</span>'}</div>`).join('');
   for (const c of SRV_CARS) if (c.photo_path) signedUrl(c.photo_path).then(u => { const t = $('th-' + c.id); if (u && t) t.style.backgroundImage = `url("${u}")`; });
 }
@@ -2029,7 +2032,7 @@ $('carList').addEventListener('click', e => { const r = e.target.closest('.carro
 const SET = { car: null, photo: null, plate: null };
 async function openSetup(car) {
   SET.car = car; SET.photo = null; SET.plate = null;
-  $('suName').value = car.name || ''; $('suVin').value = car.vin || ''; $('suProfile').innerHTML = $('profSel').innerHTML; $('suProfile').value = PROFILES[car.profile] ? car.profile : 'petrol';
+  $('suName').value = car.name || ''; $('suVin').value = car.vin || ''; $('suRego').value = car.registration || ''; $('suRegoInfo').textContent = ''; $('suRegoCands').innerHTML = ''; $('suProfile').innerHTML = $('profSel').innerHTML; $('suProfile').value = PROFILES[car.profile] ? car.profile : 'petrol';
   $('suMsg').textContent = ''; $('suOcr').textContent = ''; $('suCands').innerHTML = '';
   $('suPhotoImg').src = ''; $('suPlateImg').src = ''; $('suPhotoImg').classList.add('hidden'); $('suPlateImg').classList.add('hidden');
   signedUrl(car.photo_path).then(u => { if (u) { $('suPhotoImg').src = u; $('suPhotoImg').classList.remove('hidden'); } });
@@ -2061,7 +2064,47 @@ $('suPlateBtn').onclick = () => $('suPlateFile').click();
 $('suPhotoFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const r = await shrink(f, 900); SET.photo = r.blob; $('suPhotoImg').src = URL.createObjectURL(r.blob); $('suPhotoImg').classList.remove('hidden');
+  // read the number plate from the photo, if one is visible
+  $('suRegoInfo').textContent = 'Looking for the number plate in the photo…'; $('suRegoCands').innerHTML = '';
+  try {
+    const big = await shrink(f, 2000), text = await ocrCanvas(big.canvas, ['11', '6']);
+    const c = regoCandidates(text);
+    if (!c.length) { $('suRegoInfo').textContent = 'No number plate found in the photo. Type it in if you like.'; return; }
+    if (!$('suRego').value) $('suRego').value = c[0];
+    $('suRegoInfo').textContent = 'Read from the photo. Please check it' + (c.length > 1 ? '; other possible readings:' : '.');
+    $('suRegoCands').innerHTML = c.slice(1, 4).map(v => `<button class="cand">${v}</button>`).join('');
+  } catch (err) { $('suRegoInfo').textContent = 'Couldn’t read the photo: ' + (err.message || err); }
 };
+$('suRegoCands').addEventListener('click', e => { const b = e.target.closest('.cand'); if (b) $('suRego').value = b.textContent; });
+/* Number plates: Australian plates are 2 to 7 letters and digits, usually mixed (QLD 123ABC, NSW AB12CD). */
+function regoCandidates(text) {
+  const out = new Map(), stop = /^(AUDI|SUBARU|MERCEDES|BENZ|SPRINTER|TOYOTA|QUEENSLAND|QLD|NSW|VIC|TAS|SA|WA|NT|ACT|AUSTRALIA|SUNSHINE|STATE|THE)$/;
+  for (const line of text.toUpperCase().split(/\n/)) {
+    const joined = line.replace(/[^A-Z0-9 ]/g, ' ').trim();
+    const tokens = [...joined.split(/\s+/), joined.replace(/\s+/g, '')];
+    for (let t of tokens) {
+      if (t.length < 4 || t.length > 7 || stop.test(t)) continue;
+      const letters = (t.match(/[A-Z]/g) || []).length, digits = (t.match(/\d/g) || []).length;
+      let score = (letters && digits ? 3 : 0) + (t.length === 6 ? 2 : 0) + (/^\d{3}[A-Z]{3}$/.test(t) || /^[A-Z]{2}\d{2}[A-Z]{2}$/.test(t) ? 3 : 0);
+      if (!letters || !digits) score -= 2;
+      if (score > 0) out.set(t, Math.max(out.get(t) || 0, score));
+    }
+  }
+  return [...out.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
+}
+/* One OCR pass over a canvas, greyed and contrast-stretched first; psms: page layouts to try. */
+async function ocrCanvas(canvas, psms) {
+  const g = canvas.getContext('2d'), im = g.getImageData(0, 0, canvas.width, canvas.height), px = im.data;
+  let lo = 255, hi = 0; for (let i = 0; i < px.length; i += 4) { const y = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; px[i] = y; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+  for (let i = 0; i < px.length; i += 4) { const y = (px[i] - lo) * 255 / Math.max(1, hi - lo); px[i] = px[i + 1] = px[i + 2] = y; }
+  g.putImageData(im, 0, 0);
+  const T = await loadOcr(), worker = await T.createWorker('eng');
+  await worker.setParameters({ tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -:' });
+  let text = '';
+  for (const psm of psms) { await worker.setParameters({ tessedit_pageseg_mode: psm }); text += '\n' + (await worker.recognize(canvas)).data.text; }
+  await worker.terminate();
+  return text;
+}
 let OCR = null;
 function loadOcr() {
   if (OCR) return OCR;
@@ -2099,7 +2142,7 @@ $('suSave').onclick = async () => {
   msg.textContent = 'Saving…'; $('suSave').disabled = true;
   try {
     const d = vin ? vinDecode(vin) : null;
-    const patch = { name: $('suName').value.trim() || car.name, profile: $('suProfile').value, vin: vin || null, details: { ...(car.details || {}), needsSetup: false } };
+    const patch = { name: $('suName').value.trim() || car.name, profile: $('suProfile').value, vin: vin || null, registration: $('suRego').value.toUpperCase().replace(/[^A-Z0-9]/g, '') || null, details: { ...(car.details || {}), needsSetup: false } };
     if (d && d.make && !car.make) patch.make = d.make; if (d && d.year && !car.model_year) patch.model_year = d.year;
     for (const [blob, file, col] of [[SET.photo, 'photo.jpg', 'photo_path'], [SET.plate, 'vin-plate.jpg', 'plate_photo_path']]) {
       if (!blob) continue;
