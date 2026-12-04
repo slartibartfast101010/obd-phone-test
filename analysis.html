@@ -312,7 +312,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">build 14</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">build 15</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -1798,7 +1798,7 @@ function frame(ts) {
    ===================================================================== */
 const REC_KEYS = [...Object.values(PIDS).map(d => d.key), 'battery'];
 const ROW_KEYS = [...REC_KEYS, 'power_kw_est', 'economy_l100_est', 'gear_est'];
-const REC = { id: null, started: 0, seq: 0, rowAt: 0, rawAt: 0, timer: null, flushTimer: null, label: '' };
+const REC = { id: null, started: 0, seq: 0, rowAt: 0, rawAt: 0, timer: null, flushTimer: null, label: '', extra: {} };
 let DBP = null;
 function db() {
   if (!DBP) DBP = new Promise((res, rej) => {
@@ -1829,14 +1829,15 @@ function startRec(label) {
 async function flushRec(final) {
   if (!REC.id) return;
   const rows = S.rows.slice(REC.rowAt), raw = (S.raw || []).slice(REC.rawAt);
-  const meta = { id: REC.id, label: REC.label, profile: P.name, protocol: S.elm && S.elm.protocol || '', vin: S.vin || '',
+  const meta = { ...REC.extra, id: REC.id, label: REC.label, profile: P.name, protocol: S.elm && S.elm.protocol || '', vin: S.vin || '',
     rows: S.rows.length, raw: (S.raw || []).length, distKm: S.session ? +S.session.dist.toFixed(2) : 0, ended: final ? new Date().toISOString() : null, updated: new Date().toISOString() };
   const seq = REC.seq;
   REC.rowAt += rows.length; REC.rawAt += raw.length; REC.seq++;
   try {
     await tx(['batches', 'sessions'], 'readwrite', t => {
       if (rows.length || raw.length) t.objectStore('batches').put({ session: REC.id, seq, t: new Date().toISOString(), rows, raw });
-      t.objectStore('sessions').put(meta);
+      const st = t.objectStore('sessions'), g = st.get(REC.id);   // keep fields others added (e.g. the server's drive id)
+      g.onsuccess = () => st.put({ ...(g.result || {}), ...meta });
     });
   } catch (e) { logLine('Saving to the phone failed: ' + e.message); }
   if (final) listDrives();
@@ -2411,7 +2412,18 @@ const ServerStore = {
     const rows = sbErr(await SB.from('drives').select('id,car_id,started_at,ended_at,kind,source,file_path,summary,archived').eq('car_id', carId));
     return rows.map(r => ({ id: r.id, carId: r.car_id, name: r.source || '', kind: r.kind, t0: Date.parse(r.started_at), summary: r.summary || {}, archived: r.archived, file_path: r.file_path }));
   },
-  async driveText(d) { return await sbErr(await SB.storage.from('drive-files').download(d.file_path)).text(); },
+  async driveText(d) {
+    if (d.kind !== 'stream') return await sbErr(await SB.storage.from('drive-files').download(d.file_path)).text();
+    // a streamed drive: put its batches back together as a raw log, 1,000 batches per request
+    const q = v => { v = String(v ?? ''); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const lines = ['time,command,response'];
+    for (let from = 0; ; from += 1000) {
+      const part = sbErr(await SB.from('batches').select('seq,raw').eq('drive_id', d.id).order('seq').range(from, from + 999));
+      for (const b of part) for (const r of b.raw || []) lines.push(r.map(q).join(','));
+      if (part.length < 1000) break;
+    }
+    return lines.join('\n');
+  },
   async saveDrive(m) {
     const path = USER.id + '/' + m.carId + '/' + new Date(m.t0).toISOString().replace(/[:.]/g, '-') + '-' + (m.kind === 'raw log' ? 'raw' : 'values') + '.csv';
     sbErr(await SB.storage.from('drive-files').upload(path, new Blob([m.text], { type: 'text/csv' }), { upsert: true, contentType: 'text/csv' }));
@@ -2484,9 +2496,9 @@ async function renderDrives() {
   if (!list.length) box.innerHTML = '<div class="hint" style="padding:8px">No drives yet. Add one with “Add drive…” or drag a file onto the page.</div>';
   else box.innerHTML = list.map(d => {
     const s = d.summary || {};
-    return `<div class="dr${d.id === RP.driveId ? ' cur' : ''}${d.archived ? ' arch' : ''}" data-id="${d.id}" title="${fmtDate(d.t0)}${d.archived ? ' · archived' : ''}${d.kind === 'raw log' ? '' : ' · values only'}">
+    return `<div class="dr${d.id === RP.driveId ? ' cur' : ''}${d.archived ? ' arch' : ''}" data-id="${d.id}" title="${fmtDate(d.t0)}${d.archived ? ' · archived' : ''}${d.kind === 'raw log' ? '' : d.kind === 'stream' ? ' · streamed from the phone' : ' · values only'}">
       <span class="t">${fmtShort(d.t0)}</span>
-      <span class="m">${mmss(s.dur || 0)} · ${(s.dist || 0).toFixed(1)} km${s.econ != null ? ' · ' + s.econ.toFixed(1) + ' L/100' : ''}${d.archived ? ' · archived' : ''}</span>
+      <span class="m">${s.v ? mmss(s.dur || 0) + ' · ' + (s.dist || 0).toFixed(1) + ' km' + (s.econ != null ? ' · ' + s.econ.toFixed(1) + ' L/100' : '') : (d.kind === 'stream' ? 'streamed · open to analyse' : '')}${d.archived ? ' · archived' : ''}</span>
       <span class="m">${s.alerts ? '<span class="al-n">' + s.alerts + ' !</span>' : ''}</span>
     </div>`;
   }).join('');
