@@ -257,7 +257,7 @@ body { display: grid; grid-template-columns: minmax(0, 75fr) minmax(0, 25fr); gr
     <div><div id="fileName">No drive open</div><div id="fileInfo"></div></div>
     <div class="row"><button id="rPlay" class="primary" aria-label="Play">▶</button>
       <span class="seg" id="rSpeed"><button data-s="1">1×</button><button data-s="5" class="on">5×</button><button data-s="20">20×</button></span>
-      <span style="margin-left:auto;text-align:right"><span class="num" id="rTime">0:00</span><div class="hint">replay position · of drive length</div></span></div>
+      <span style="margin-left:auto;text-align:right"><span class="num" id="rTime">0:00</span><div class="hint" id="rTimeHint">replay position · of drive length</div></span></div>
     <div id="rClock"></div>
     <div id="ovWrap"><canvas id="cOv"></canvas></div>
     <h4>View</h4>
@@ -994,8 +994,7 @@ function showMsg(html, kind) {
 }
 
 /* Derived: fuel use (L/h) from fuel-rate PID, or estimated from MAF for a petrol engine (AFR 14.7, 745 g/L). */
-function fuelLph() {
-  const v = S.values;
+function fuelLph(v = S.values) {
   if (v.fuelrate != null) return v.fuelrate;
   if (v.maf != null && !(S.elm && S.elm.diesel)) return v.maf * 3600 / (14.7 * 745);   // petrol only
   return null;
@@ -1387,6 +1386,7 @@ function offerExport(files) {
 let WIN = 120000;                         // history window on the graphs: 2 minutes
 let vEnd = now => now;                     // right-hand edge of the graphs (a replay can pin it to the end of the drive)
 let GHOST = null;                          // optional faint full-drive traces, keyed by graph
+let VIEW = null;                           // optional snapshot to show instead of the live values (the analysis page's hover)
 let SRC = null;                            // optional complete series to draw (a recorded drive), instead of the history so far
 let overlay = () => {};                    // optional drawing over each graph (the analysis page's hover line and zoom box)
 let afterFrame = () => {};                 // optional extra drawing each frame
@@ -1441,7 +1441,7 @@ function afterValue(key, v, now) {
 }
 
 /* Pedal position: throttle above the lowest value seen, as % of the remaining travel. */
-function pedal() { const t = S.values.throttle; return t == null || !isFinite(D.thrMin) ? null : Math.max(0, (t - D.thrMin) / (100 - D.thrMin) * 100); }
+function pedal(t = S.values.throttle, min = D.thrMin) { return t == null || !isFinite(min) ? null : Math.max(0, (t - min) / (100 - min) * 100); }
 
 /* Gear estimate: the rpm-per-km/h ratio settles on a few fixed values, one per gear. Learn them as they're seen. */
 function learnGear(now) {
@@ -1595,7 +1595,7 @@ const TILES = [
   { key: 'throttle', label: 'Throttle', c: '#7CE3A0' },
   { key: 'trim', label: 'Fuel trim', c: '#9BB7FF' },
   { key: 'battery', label: 'Battery', c: '#F2D14B' },
-  { key: 'coast', label: 'Coasting', c: C.econ },
+  { key: 'coast', label: 'Fuel cut', c: C.econ },
 ];
 function buildTiles() {
   $('tiles').innerHTML = TILES.map(t => `<div class="tile" style="border-left-color:${t.c}"><div class="top"><span class="tl">${t.label}</span><span class="ts" id="ts_${t.key}"></span></div><div class="num tv" id="tv_${t.key}">—</div></div>`).join('');
@@ -1608,36 +1608,36 @@ function coolantState(t) {
   if (t == null) return null;
   return t >= P.cool.tooHot ? { s: 'Too hot', c: C.red } : t >= P.cool.hot ? { s: 'Hot', c: C.yellow } : t >= 80 ? { s: 'Normal', c: C.green } : t >= 60 ? { s: 'Warming up', c: C.blue } : { s: 'Cold', c: C.blue };
 }
-function batteryState(v) {
+function batteryState(v, rpm = S.values.rpm) {
   if (v == null) return null;
-  const running = (S.values.rpm || 0) > 400;
+  const running = (rpm || 0) > 400;
   if (running) return v > 15 ? { s: 'Overcharging', c: C.red } : v >= 13.2 ? { s: 'Charging', c: C.green } : { s: 'Not charging', c: C.yellow };
   return v >= 12.4 ? { s: 'Engine off · OK', c: C.green } : v >= 12.0 ? { s: 'Engine off · low', c: C.yellow } : { s: 'Flat', c: C.red };
 }
 function renderTiles() {
-  const V = S.values;
+  const V = VIEW ? VIEW.values : S.values;
   const ct = coolantState(V.coolant);
   setTile('coolant', V.coolant != null ? fmt0(V.coolant) + ' °C' : '—', ct ? ct.s : S.running ? 'not reported' : '', ct && ct.c, ct && ct.c);
-  const pd = pedal();
+  const pd = VIEW ? pedal(V.throttle, VIEW.thrMin) : pedal();
   setTile('throttle', pd != null ? fmt0(pd) + ' %' : '—', pd == null ? (S.running ? 'not reported' : '') : pd < 2 ? 'Foot off' : pd < 25 ? 'Light' : pd < 60 ? 'Medium' : 'Heavy');
   if (V.stft != null || V.ltft != null) {
     const tot = (V.stft || 0) + (V.ltft || 0), a = Math.abs(tot);
     const st = a < 5 ? { s: 'Balanced', c: C.green } : a < 10 ? { s: tot > 0 ? 'Running lean' : 'Running rich', c: C.yellow } : { s: tot > 0 ? 'Lean — check' : 'Rich — check', c: C.red };
     setTile('trim', (tot >= 0 ? '+' : '−') + Math.abs(tot).toFixed(1) + ' %', st.s, C.text, st.c);
   } else setTile('trim', '—', S.running ? 'not reported' : '');
-  const bs = batteryState(V.battery);
+  const bs = batteryState(V.battery, V.rpm);
   setTile('battery', V.battery != null ? V.battery.toFixed(1) + ' V' : '—', bs ? bs.s : '', bs && bs.c, bs && bs.c);
-  setTile('coast', D.coastKm.toFixed(1) + ' km', 'fuel cut');
+  setTile('coast', (VIEW ? VIEW.coast : D.coastKm).toFixed(1) + ' km', 'foot off, in gear');
 }
 function setDot(id, color) { $(id).style.background = color || C.t4; }
 function renderStatus() {
-  const V = S.values, elm = S.elm;
+  const V = VIEW ? VIEW.values : S.values, elm = S.elm;
   $('carName').textContent = P.short;
   if (elm && elm.mil != null) { setDot('dEng', elm.mil ? C.red : C.green); $('tEng').textContent = elm.mil ? 'Engine light ON' + (elm.dtcCount ? ' · ' + elm.dtcCount + ' code' + (elm.dtcCount > 1 ? 's' : '') : '') : 'Engine light off'; }
   else { setDot('dEng'); $('tEng').textContent = 'Engine —'; }
   const ct = coolantState(V.coolant);
   setDot('dTemp', ct && ct.c); $('tTemp').textContent = ct ? (ct.s === 'Normal' ? 'Warm' : ct.s) + ' · ' + fmt0(V.coolant) + ' °C' : 'Temp —';
-  const bs = batteryState(V.battery);
+  const bs = batteryState(V.battery, V.rpm);
   setDot('dChg', bs && bs.c); $('tChg').textContent = bs ? bs.s.replace('Engine off · ', 'Battery ') + ' ' + V.battery.toFixed(1) + ' V' : 'Battery —';
   if (S.recording) {
     const s = Math.floor((Date.now() - REC.started) / 1000);
@@ -1647,26 +1647,28 @@ function renderStatus() {
   $('btnBleTop').classList.toggle('hidden', !!S.running || !!S.recovering);
 }
 function renderReadouts(now) {
-  const V = S.values;
-  const r = S.shown.rpm;
+  const V = VIEW ? VIEW.values : S.values;
+  if (VIEW) now = VIEW.t;
+  const r = VIEW ? VIEW.values.rpm : S.shown.rpm;
   if (r != null) { const z = zone(r); $('vRpm').textContent = fmt0(r); $('vRpm').style.color = z.c; $('vZone').textContent = 'rpm · ' + z.n; $('vZone').style.color = z.c; }
   else { $('vRpm').textContent = '—'; $('vRpm').style.color = C.text; $('vZone').textContent = 'rpm'; $('vZone').style.color = C.t3; }
   const G = D.gear, fresh = G.cur && now - G.curT < 3000;
-  const n = fresh ? gearNo(G.cur) : null;
+  const n = fresh && !VIEW ? gearNo(G.cur) : null;
   const cvt = D.gear.clusters.filter(x => x.n >= 6).length > 6;
   $('vGear').textContent = n || '—';
   $('vGearNote').textContent = cvt ? 'auto/CVT' : n ? 'est.' : !P.gears ? '' : (V.speed || 0) < 12 ? '' : 'learning';
-  $('vSpd').textContent = S.shown.speed != null ? fmt0(S.shown.speed) : '—';
-  $('vSpd').style.color = S.shown.speed != null ? zoneIn(S.shown.speed, ZONES.speed) : C.text;
+  const sp = VIEW ? VIEW.values.speed : S.shown.speed;
+  $('vSpd').textContent = sp != null ? fmt0(sp) : '—';
+  $('vSpd').style.color = sp != null ? zoneIn(sp, ZONES.speed) : C.text;
   // power
-  const pw = last(D.hist.power);
+  const pw = VIEW ? VIEW.pw : last(D.hist.power);
   $('vPow').textContent = pw && now - pw[0] < 8000 ? fmt0(pw[1]) : '—';
   $('vPow').parentNode.style.color = pw && now - pw[0] < 8000 ? zoneIn(pw[1], powerZones()) : C.text;
   $('rPow1').textContent = D.peakKw ? 'Peak ' + fmt0(D.peakKw) + ' kW' : P.fuel === 'diesel' ? 'Needs a fuel-rate reading' : 'Trip peak —';
   $('rPow2').textContent = P.powerKw && D.peakKw ? Math.round(D.peakKw / P.powerKw * 100) + '% of rated' : '';
   $('rPow2').style.color = '#C9A6FF';
   // economy
-  const s = S.session, ec = last(D.hist.econ), lph = fuelLph();
+  const s = VIEW ? VIEW.session : S.session, ec = VIEW ? VIEW.ec : last(D.hist.econ), lph = fuelLph(V);
   const avg = s && s.dist > 0.5 && s.fuel > 0 ? s.fuel / s.dist * 100 : null;
   if ((V.speed || 0) < 8 && lph != null && S.running) { $('lEco').textContent = 'Fuel use · stopped'; $('vEco').textContent = lph.toFixed(1); $('uEco').textContent = 'L/h'; $('vEco').parentNode.style.color = C.text; }
   else { $('lEco').textContent = 'Economy now'; $('vEco').textContent = ec && now - ec[0] < 8000 ? ec[1].toFixed(1) : '—'; $('uEco').textContent = 'L/100 km'; $('vEco').parentNode.style.color = ec && now - ec[0] < 8000 ? zoneIn(ec[1], ZONES.econ) : C.text; }
@@ -1901,6 +1903,25 @@ function fromValues(rows) {
 const RP = { ev: [], rec: [], t0: 0, dur: 0, i: 0, vt: 0, playing: false, speed: 5, base: 1e7, FULL: null, H: {}, name: '', kind: '',
   mode: 'fixed', zoom: [], alerts: [] };
 const abs = s => RP.base + s * 1000;
+/* Running totals (fuel-cut km, distance, fuel) through the drive, so hovering can show them at any moment. */
+const _afterValue = afterValue;
+afterValue = (k, v, now) => { _afterValue(k, v, now); if (RP.collect && k === 'speed') RP.cum.push([now, D.coastKm, S.session.dist, S.session.fuel]); };
+/* The last point at or before T (skipping gaps marked null), if it is no older than maxAge ms. */
+function pointAt(arr, T, maxAge = Infinity) {
+  if (!arr || !arr.length) return null;
+  let lo = 0, hi = arr.length - 1, k = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (arr[m][0] <= T) { k = m; lo = m + 1; } else hi = m - 1; }
+  while (k >= 0 && arr[k][1] == null) k--;
+  return k >= 0 && T - arr[k][0] <= maxAge ? arr[k] : null;
+}
+const FAST = ['rpm', 'speed', 'maf', 'fuelrate', 'throttle', 'load'];
+/* Everything the screen shows, as it stood at drive time s. */
+function snapshotAt(s) {
+  const T = abs(s), values = {};
+  for (const [k, arr] of Object.entries(RP.H)) { const p = pointAt(arr, T, FAST.includes(k) ? 8000 : 180000); if (p) values[k] = p[1]; }
+  const c = pointAt(RP.cum, T);
+  return { t: T, values, pw: pointAt(RP.FULL.cPow, T, 8000), ec: pointAt(RP.FULL.cEco, T, 8000), coast: c ? c[1] : 0,
+    session: { dist: c ? c[2] : 0, fuel: c ? c[3] : 0 }, thrMin: RP.thrMin };
+}
 function rpReset() {
   S.values = {}; S.hist = {}; S.shown = {}; resetDerived();
   VCLOCK = RP.base;
@@ -1941,10 +1962,10 @@ for (const id of GRAPHS) {
   const cv = $(id);
   cv.addEventListener('pointermove', e => {
     if (!RP.ev.length) return;
-    PTR.hover = timeAt(cv, e.clientX); PTR.on = id;
+    PTR.hover = timeAt(cv, e.clientX); PTR.on = id; VIEW = snapshotAt(PTR.hover);
     if (PTR.down) { PTR.sel = { a: PTR.down.s, b: PTR.hover }; if (Math.abs(e.clientX - PTR.down.x) > 4) PTR.down.moved = true; }
   });
-  cv.addEventListener('pointerleave', () => { if (!PTR.down) { PTR.hover = null; PTR.on = null; } });
+  cv.addEventListener('pointerleave', () => { if (!PTR.down) { PTR.hover = null; PTR.on = null; VIEW = null; } });
   cv.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !RP.ev.length) return;
     cv.setPointerCapture(e.pointerId);
@@ -1952,7 +1973,7 @@ for (const id of GRAPHS) {
   });
   cv.addEventListener('pointerup', e => {
     if (e.button !== 0 || !PTR.down) return;
-    const d = PTR.down, s = timeAt(cv, e.clientX); PTR.down = null; PTR.sel = null;
+    const d = PTR.down, s = timeAt(cv, e.clientX); PTR.down = null; PTR.sel = null; VIEW = null;
     if (d.moved) zoomTo(Math.min(d.s, s), Math.max(d.s, s)); else rpSeek(s);
   });
   cv.addEventListener('contextmenu', e => { e.preventDefault(); if (RP.ev.length) zoomOut(); });
@@ -2072,8 +2093,11 @@ function drawOverview() {
   }
   for (const al of RP.alerts) { g.fillStyle = al.c; g.fillRect(Math.round(X(al.a)) - 1, 0, 3, 6); }
   g.fillStyle = '#fff'; g.fillRect(X(RP.vt) - 1, 0, 2, H);
-  $('rTime').innerHTML = mmss(RP.vt) + '<span class="of"> of ' + mmss(RP.dur) + '</span>';
-  $('rClock').textContent = new Date(RP.t0 + RP.vt * 1000).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  const tt = PTR.hover != null ? PTR.hover : RP.vt;
+  $('rTime').innerHTML = mmss(tt) + '<span class="of"> of ' + mmss(RP.dur) + '</span>';
+  $('rTimeHint').textContent = PTR.hover != null ? 'under the mouse · of drive length' : 'replay position · of drive length';
+  $('rTime').style.color = PTR.hover != null ? '#fff' : '';
+  $('rClock').textContent = new Date(RP.t0 + tt * 1000).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' });
 }
 {
   const ov = $('cOv'); let drag = false;
@@ -2127,7 +2151,7 @@ function loadDrive({ ev, rec }, name, kind) {
   RP.t0 = ev[0].t; ev.forEach(e => e.s = (e.t - RP.t0) / 1000); rec.forEach(r => r.s = (r.t - RP.t0) / 1000);
   RP.ev = ev; RP.rec = rec; RP.dur = ev[ev.length - 1].s; RP.name = name; RP.kind = kind; RP.zoom = []; RP.mode = 'fixed';
   // one pass over the whole drive: faint full-drive traces, figures and alerts
-  WIN = (RP.dur + 2) * 1000; vEnd = () => abs(RP.dur); rpReset(); rpAdvance(RP.dur);
+  WIN = (RP.dur + 2) * 1000; vEnd = () => abs(RP.dur); rpReset(); RP.cum = []; RP.collect = true; rpAdvance(RP.dur); RP.collect = false; RP.thrMin = D.thrMin;
   RP.H = Object.fromEntries(Object.entries(S.hist).map(([k, v]) => [k, v.slice()]));
   RP.FULL = { rpm: (S.hist.rpm || []).slice(), cSpd: (S.hist.speed || []).slice(), cPow: D.hist.power.slice(), cEco: D.hist.econ.slice(), shifts: D.gear.shifts.slice() };
   RP.alerts = findAlerts(); renderAlerts();
@@ -2151,7 +2175,7 @@ async function openFiles(files) {
 }
 /* Read one file's text from scratch. Reset uses this too, with the same text, to rebuild everything. */
 function openText(text, name) {
-  RP.playing = false; $('rPlay').textContent = '▶'; SRC = null; PTR.hover = PTR.down = PTR.sel = PTR.on = null; RAW.key = null; RAW.setTo = null;
+  RP.playing = false; $('rPlay').textContent = '▶'; SRC = null; VIEW = null; PTR.hover = PTR.down = PTR.sel = PTR.on = null; RAW.key = null; RAW.setTo = null;
   {
     const f = { name };
     const rows = parseCsv(text); if (!rows.length) return false;
