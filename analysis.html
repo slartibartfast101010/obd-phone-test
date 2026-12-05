@@ -232,7 +232,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R30, 5 Dec 2026">R30</span>
+  <span class="rel" id="rel" title="Release R31, 5 Dec 2026">R31</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -321,7 +321,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R30</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R31</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -2679,7 +2679,8 @@ async function openDrive(id) {
   catch (e) { deskMsg('Couldn’t load the drive: ' + (e.message || e), true); return; }
   if (openText(text, d.name)) {
     RP.driveId = id;
-    if (!d.summary || d.summary.v !== 2) { try { await STORE.updateDrive(d, { summary: { ...driveSummary(), v: 2 } }); } catch {} }
+    // also refresh a streamed drive's summary when it has grown since (it may have been opened while still recording)
+    if (!d.summary || d.summary.v !== 2 || (d.kind === 'stream' && Math.abs((d.summary.dur || 0) - RP.dur) > 5)) { try { d.summary = { ...driveSummary(), v: 2 }; await STORE.updateDrive(d, { summary: d.summary }); } catch {} }
     renderDrives();
   }
 }
