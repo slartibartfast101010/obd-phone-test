@@ -232,7 +232,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R21, 5 Dec 2026">R21</span>
+  <span class="rel" id="rel" title="Release R22, 5 Dec 2026">R22</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -321,7 +321,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R21</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R22</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -1913,7 +1913,7 @@ async function stopRec(offer) {
   const id = REC.id; REC.id = null;
   $('btnRec').textContent = '● Start recording'; $('btnSaveNow').disabled = true;
   $('btnRec').disabled = !S.running;
-  if (offer && S.rows.length) exportDrive(id);
+  if (offer && S.rows.length && !(USER && REC.extra && REC.extra.carId)) exportDrive(id);   // streamed drives are on the server already: no files to save
 }
 async function readDrive(id) {
   const batches = await tx(['batches'], 'readonly', t => reqP(t.objectStore('batches').getAll(IDBKeyRange.bound([id, 0], [id, Infinity]))));
@@ -2751,16 +2751,23 @@ $('siNew').onclick = () => signIn(true);
 $('siPass').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(false); });
 
 /* Drives kept in this browser before signing in can be copied up to the account. */
+/* Only drives the server doesn't already have (by start time): older copies were made before this check existed. */
+async function localNotOnServer() {
+  const local = await dbAll('drives'); if (!local.length) return [];
+  const r = await SB.from('drives').select('started_at'); if (r.error) return [];
+  const have = new Set(r.data.map(d => Math.round(Date.parse(d.started_at) / 1000)));
+  return local.filter(d => !have.has(Math.round(d.t0 / 1000)));
+}
 async function offerCopy() {
   $('copyBox').classList.add('hidden');
   if (STORE.kind !== 'server') return;
-  let local = []; try { local = await dbAll('drives'); } catch {}
+  let local = []; try { local = await localNotOnServer(); } catch {}
   if (!local.length) return;
   $('copyText').textContent = local.length + ' drive' + (local.length > 1 ? 's are' : ' is') + ' kept in this browser only.';
   $('copyBox').classList.remove('hidden');
 }
 $('copyGo').onclick = async () => {
-  const lcars = await dbAll('cars'), local = await dbAll('drives'); let done = 0;
+  const lcars = await dbAll('cars'), local = await localNotOnServer(); let done = 0;
   $('copyGo').disabled = true;
   try {
     for (const lc of lcars) {
