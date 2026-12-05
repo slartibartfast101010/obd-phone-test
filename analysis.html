@@ -232,7 +232,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R18, 5 Dec 2026">R18</span>
+  <span class="rel" id="rel" title="Release R19, 5 Dec 2026">R19</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -321,7 +321,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R18</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R19</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -329,7 +329,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
       <div id="carPhoto" title="Click to add or change the photo"><img id="carImg" alt="" class="hidden"><div id="carPh"><svg viewBox="0 0 120 50" width="96" height="40" aria-hidden="true"><path d="M8 36 Q8 30 16 28 L34 25 Q44 14 60 13 L80 13 Q92 14 100 24 L110 27 Q114 29 114 35 L114 38 L8 38 Z" fill="none" stroke="#5B6672" stroke-width="2"/><circle cx="32" cy="38" r="7" fill="#12161B" stroke="#5B6672" stroke-width="2"/><circle cx="92" cy="38" r="7" fill="#12161B" stroke="#5B6672" stroke-width="2"/></svg><div>Add photo</div></div></div>
       <div style="min-width:0;flex:1">
         <div class="row"><select id="carSel" aria-label="Car"></select><button id="carNew" class="sm" title="Add another car">+ Car</button></div>
-        <div class="row" style="margin-top:6px"><select id="aProf" aria-label="Engine profile"></select></div>
+        <div style="margin-top:6px;font-weight:600" id="aProfName"></div><select id="aProf" hidden></select>
         <div id="carInfo" class="hint" style="margin-top:6px"></div>
       </div>
     </div>
@@ -386,7 +386,8 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 
   <section>
     <h3>Car and engine</h3>
-    <label class="sel">Engine profile <select id="profSel"></select></label>
+    <p style="margin:0">Engine profile: <b id="profName"></b> <span class="muted">(set by the car; change it in the car’s set-up)</span></p>
+    <select id="profSel" hidden></select>
     <p class="muted" id="profNote"></p>
   </section>
 
@@ -1506,6 +1507,7 @@ let P = PROFILES.a4bfb;
 function setProfile(id, quiet) {
   if (!PROFILES[id]) id = 'a4bfb';
   P = PROFILES[id]; $('profSel').value = id; $('profNote').textContent = P.note;
+  for (const el of ['profName', 'aProfName']) { const e = document.getElementById(el); if (e) e.textContent = P.name; }
   try { localStorage.setItem('obdProfile', id); } catch {}
   if (!quiet) logLine('Engine profile: ' + P.name);
   renderStatus();
@@ -1957,7 +1959,7 @@ function openMenu() { $('menu').classList.remove('hidden'); listDrives(); }
 function closeMenu() { $('menu').classList.add('hidden'); }
 function onConnected(elm, kind) {
   resetDerived();
-  if (elm.diesel && P.fuel !== 'diesel') { setProfile('diesel'); showMsg('The car reports a diesel engine, so the generic diesel profile is on. Change it in ☰ → Car and engine.', 'ok'); }
+  if (elm.diesel && P.fuel !== 'diesel') { setProfile('diesel'); showMsg('The car reports a diesel engine, so the generic diesel profile is on until the car is set up.', 'ok'); }
   $('connDetail').textContent = 'Connected: ' + (S.transport && S.transport.portInfo || S.transport.label) + (elm.version ? ' · ' + elm.version : '') + (elm.protocol ? ' · ' + elm.protocol : '') + '.';
   renderStatus();
 }
