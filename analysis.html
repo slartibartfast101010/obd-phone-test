@@ -232,7 +232,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R14, 5 Dec 2026">R14</span>
+  <span class="rel" id="rel" title="Release R15, 5 Dec 2026">R15</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -314,7 +314,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R14</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R15</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -1514,7 +1514,7 @@ function profileFromSpec(e) {
     scaleMax: Math.ceil((red + 400) / 500) * 500,
     zones: { low: tLo ? Math.max(r100(tLo * 0.75), (+e.idle_rpm || 800) + 400) : base.zones.low, high: tHi ? r100(Math.min(Math.max(tHi, (+e.power_rpm || 0) * 0.8), red * 0.85)) : base.zones.high, warn: r100(red - (diesel ? 400 : 500)) },
     torque: tLo ? [tLo, tHi] : null, torqueLabel: tLo ? 'Max torque ' + (tHi > tLo ? nf(tLo) + '–' + nf(tHi) : nf(tLo)) + (e.torque_nm ? ' · ' + e.torque_nm + ' Nm' : '') : '',
-    powerKw: +e.power_kw || null, gears: e.gears || null,
+    powerKw: +e.power_kw || null, powerRpm: +e.power_rpm || null, torqueNm: +e.torque_nm || null, gears: e.gears || null,
     cool: { hot: +e.coolant_hot_c || base.cool.hot, tooHot: +e.coolant_too_hot_c || base.cool.tooHot },
     note: [e.engine, e.engine_code ? 'engine code ' + e.engine_code : '', e.power_kw ? e.power_kw + ' kW' + (e.power_rpm ? ' at ' + nf(e.power_rpm) + ' rpm' : '') : '', e.torque_nm ? e.torque_nm + ' Nm' : '', e.transmission].filter(Boolean).join(', ') + '. ' + (e.basis || '') + (e.confidence && e.confidence !== 'high' ? ' (' + e.confidence + ' confidence' + (e.alternatives ? '; could also be: ' + e.alternatives : '') + ')' : ''),
   };
@@ -1530,6 +1530,24 @@ function refreshProfileOptions() {
   for (const id of ['profSel', 'aProf']) { const el = document.getElementById(id); if (el) { const v = el.value; el.innerHTML = html; if (PROFILES[v]) el.value = v; } }
 }
 
+/* Diesel power from engine load: a diesel's load reading is roughly the share of full-load fuel, so power ≈ load × the torque
+   available at that speed × speed. Needs the car's torque figure; brake-specific fuel ≈ 215 g/kWh gives fuel use. Estimates. */
+const DIESEL_G_PER_KWH = 215;
+function dieselKw(load, rpm) {
+  if (load == null || rpm == null || !P.torqueNm || rpm < 300) return null;
+  let T = P.torqueNm; const hi = P.torque ? P.torque[1] : null, pr = P.powerRpm;
+  if (hi && pr && P.powerKw && rpm > hi) { const Tp = P.powerKw * 60000 / (2 * Math.PI * pr); T = rpm >= pr ? Tp * pr / rpm : T - (T - Tp) * (rpm - hi) / (pr - hi); }
+  if (P.torque && rpm < P.torque[0]) T *= Math.max(0.6, rpm / P.torque[0]);
+  return Math.max(0, load / 100 * T * rpm * 2 * Math.PI / 60000);
+}
+const isDiesel = () => P.fuel === 'diesel' || !!(S.elm && S.elm.diesel);
+/* Fuel use (L/h): the fuel-rate reading if there is one, else MAF on a petrol engine (AFR 14.7, 745 g/L), else load × torque on a diesel. */
+function fuelLph(v = S.values) {
+  if (v.fuelrate != null) return v.fuelrate;
+  if (!isDiesel()) return v.maf != null ? v.maf * 3600 / (14.7 * 745) : null;
+  const kw = dieselKw(v.load, v.rpm); return kw == null ? null : kw * DIESEL_G_PER_KWH / 835;
+}
+
 /* ---------- derived channels: power, economy, gear, coasting ---------- */
 const D = { thrMin: Infinity, hist: { power: [], econ: [] }, peakKw: 0, coastKm: 0, gear: { clusters: [], last: [], cur: null, curT: 0, shifts: [] } };
 function pushD(key, now, v) { const h = D.hist[key]; h.push([now, v]); while (h.length && now - h[0][0] > WIN + 5000) h.shift(); }
@@ -1538,10 +1556,11 @@ function resetDerived() { D.thrMin = Infinity; D.ecoT = D.ecoF = D.ecoV = null; 
 function afterValue(key, v, now) {
   const V = S.values;
   if (key === 'throttle') D.thrMin = Math.min(D.thrMin, v);
-  if (key === 'maf' || key === 'fuelrate') {
-    if (key === 'maf' && P.fuel === 'petrol' && !(S.elm && S.elm.diesel)) {      // ≈0.9 kW per g/s of air on a petrol engine at full burn
+  if (key === 'maf' || key === 'fuelrate' || (key === 'load' && isDiesel())) {
+    if (key === 'maf' && !isDiesel()) {      // ≈0.9 kW per g/s of air on a petrol engine at full burn
       const kw = v * 0.9; pushD('power', now, kw); D.peakKw = Math.max(D.peakKw, kw);
     }
+    if (key === 'load' && isDiesel()) { const kw = dieselKw(v, V.rpm); if (kw != null) { pushD('power', now, kw); D.peakKw = Math.max(D.peakKw, kw); } }
     const lph = fuelLph();
     if (lph != null) {
       const a = D.ecoT == null ? 1 : 1 - Math.exp(-(now - D.ecoT) / 5000); D.ecoT = now;
@@ -2195,14 +2214,22 @@ function renderRaw() {
   $('rawCount').textContent = (cur + 1).toLocaleString() + ' of ' + R.length.toLocaleString() + ' records';
 }
 
+/* Fuel use over the drive as [t, L/h]: the fuel-rate reading if the car has one, else MAF for petrol, else engine load x torque for a diesel. */
+function fuelSeries(H) {
+  if ((H.fuelrate || []).length) return H.fuelrate;
+  if (P.fuel === 'petrol') return (H.maf || []).map(([t, m]) => [t, m == null ? null : m * 3600 / (14.7 * 745)]);
+  const ld = H.load || [], rp = H.rpm || []; if (!ld.length || !rp.length || !P.torqueNm) return [];
+  const out = []; let j = 0;
+  for (const [t, l] of ld) { while (j + 1 < rp.length && rp[j + 1][0] <= t) j++; const kw = dieselKw(l, rp[j][1]); out.push([t, kw == null ? null : kw * DIESEL_G_PER_KWH / 835]); }
+  return out;
+}
 /* ---------- section 3: navigation and drive figures ---------- */
 function statsFor(a, b) {
   const H = RP.H, inR = p => { const s = (p[0] - RP.base) / 1000; return s >= a && s <= b; };
   const integ = (pts, f) => { let sum = 0; for (let i = 1; i < pts.length; i++) { const dt = Math.min(5, (pts[i][0] - pts[i - 1][0]) / 1000); sum += f(pts[i - 1][1]) * dt; } return sum; };
-  const sp = (H.speed || []).filter(inR), rp = (H.rpm || []).filter(inR), mf = (H.maf || []).filter(inR);
+  const sp = (H.speed || []).filter(inR), rp = (H.rpm || []).filter(inR), fs = fuelSeries(H).filter(inR);
   const dist = integ(sp, v => v / 3600), moving = integ(sp, v => v > 2 ? 1 : 0);
-  const petrol = P.fuel === 'petrol';
-  const fuel = petrol ? integ(mf, m => m * 3600 / (14.7 * 745) / 3600) : null;
+  const fuel = fs.length ? integ(fs, l => (l || 0) / 3600) : null;
   const mx = pts => pts.length ? Math.max(...pts.map(p => p[1])) : null;
   const cool = (H.coolant || []).filter(inR), bat = (H.battery || []).filter(inR);
   return [
@@ -2212,8 +2239,8 @@ function statsFor(a, b) {
     ['Average speed (moving)', moving > 5 ? Math.round(dist / (moving / 3600)) + ' km/h' : '—'],
     ['Top speed', mx(sp) != null ? mx(sp) + ' km/h' : '—'],
     ['Max revs', mx(rp) != null ? fmt0(mx(rp)) + ' rpm' : '—'],
-    ['Peak power', petrol && mf.length ? fmt0(mx(mf) * 0.9) + ' kW' : '—'],
-    ['Fuel used (est.)', fuel != null && mf.length ? fuel.toFixed(2) + ' L' : '—'],
+    ['Peak power', (() => { const pw = ((RP.FULL && RP.FULL.cPow) || []).filter(inR); return pw.length ? fmt0(mx(pw)) + ' kW' : '—'; })()],
+    ['Fuel used', fuel != null ? fuel.toFixed(2) + ' L' : '—'],
     ['Economy (est.)', fuel != null && dist > 0.3 ? (fuel / dist * 100).toFixed(1) + ' L/100 km' : '—'],
     ['Coolant max', mx(cool) != null ? fmt0(mx(cool)) + ' °C' : '—'],
     ['Battery', bat.length ? Math.min(...bat.map(p => p[1])).toFixed(1) + '–' + mx(bat).toFixed(1) + ' V' : '—'],
@@ -2477,13 +2504,13 @@ function driveSummary() {
   const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
   const median = a => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
   const sp = H.speed || [], mf = H.maf || [], cool = H.coolant || [], rpm = H.rpm || [];
-  const dist = integ(sp, v => v / 3600), fuel = P.fuel === 'petrol' && mf.length ? integ(mf, m => m / (14.7 * 745)) : null;
+  const dist = integ(sp, v => v / 3600), fs = fuelSeries(H), fuel = fs.length ? integ(fs, l => (l || 0) / 3600) : null;
   let warm = null;
   if (cool.length && cool[0][1] < 60) { const w = cool.find(p => p[1] >= 80); if (w) warm = sec(w) - sec(cool[0]); }
   const running = t => { const r = rpm.filter(p => Math.abs(p[0] - t) < 5000); return r.length && r.every(p => p[1] > 800); };
   return {
     dur: RP.dur, dist, vmax: sp.length ? Math.max(...sp.map(p => p[1])) : null, rmax: rpm.length ? Math.max(...rpm.map(p => p[1])) : null,
-    peakKw: P.fuel === 'petrol' && mf.length ? Math.max(...mf.map(p => p[1])) * 0.9 : null,
+    peakKw: D.peakKw || null,
     fuel, econ: fuel != null && dist > 0.3 ? fuel / dist * 100 : null,
     coolMax: cool.length ? Math.max(...cool.map(p => p[1])) : null, coolStart: cool.length ? cool[0][1] : null, warmup: warm,
     ltft: mean((H.ltft || []).map(p => p[1])), charge: median((H.battery || []).filter(p => running(p[0])).map(p => p[1])),
@@ -2584,7 +2611,7 @@ async function renderCar() {
   $('carSel').innerHTML = CARS.map(c => `<option value="${c.id}">${((c.fleet ? c.fleet + ' · ' : '') + c.name).replace(/</g, '&lt;')}</option>`).join('');
   if (CAR) $('carSel').value = CAR.id;
   $('carImg').classList.toggle('hidden', !CAR || !CAR.photo); $('carPh').classList.toggle('hidden', !!(CAR && CAR.photo));
-  if (CAR && CAR.photo) $('carImg').src = CAR.photo;
+  $('carImg').src = CAR && CAR.photo ? CAR.photo : '';
   if (CAR) { $('aProf').value = CAR.profile; $('carInfo').textContent = PROFILES[CAR.profile] ? PROFILES[CAR.profile].note : ''; }
 }
 async function useCar(id) {
@@ -2593,7 +2620,17 @@ async function useCar(id) {
   setProfile(CAR.profile, true); await renderCar(); RP.driveId = null; await renderDrives();
   const latest = [...DRIVES].reverse().find(d => !d.archived);
   if (latest) openDrive(latest.id);
-  else { RP.ev = []; $('fileName').textContent = 'No drives for this car yet: Add drive…'; }
+  else clearDrive('No drives for this car yet: Add drive…');
+}
+/* A car with no drives: empty every section, as when the page first opens. */
+function clearDrive(msg) {
+  rpPlay(false); SRC = null; VIEW = null; PTR.hover = PTR.down = PTR.sel = PTR.on = null; RAW.key = null; RAW.setTo = null;
+  Object.assign(RP, { ev: [], rec: [], t0: 0, dur: 0, FULL: null, H: {}, name: '', kind: '', mode: 'fixed', zoom: [], alerts: [], selAlert: null, file: null, cum: [] });
+  WIN = 60000; rpReset(); renderAlerts(); applyView();
+  $('fileName').textContent = msg; $('fileName').title = ''; $('rawRows').innerHTML = ''; $('rawCount').textContent = '';
+  $('stats').innerHTML = ''; $('vRange').textContent = ''; $('rClock').textContent = ''; $('rTime').textContent = '—'; setConn('', 'No drive open');
+  const ov = $('cOv'); ov.getContext('2d').clearRect(0, 0, ov.width, ov.height);
+  document.title = 'Twofarms Telemetry · drive analysis';
 }
 $('carSel').onchange = e => useCar(e.target.value);
 $('carNew').onclick = async () => {
