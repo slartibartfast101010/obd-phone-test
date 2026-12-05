@@ -57,7 +57,7 @@ button.danger { border-color: #6B2A2A; color: #FFB3B3; }
 #pSpd { flex: 0 0 26%; }
 .side { flex: 1; display: flex; flex-direction: column; }
 .side .head { padding: 6px 10px 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-.side .val { font-size: 34px; line-height: .95; }
+.side .val { font-size: 30px; line-height: .95; }
 .side .unit { font-family: Inter, sans-serif; font-size: 11px; font-weight: 400; color: var(--text-3); margin-left: 4px; }
 .side .ref { text-align: right; font-size: 10.5px; color: var(--text-3); line-height: 1.35; }
 .side .graph { flex: 1; margin-top: 2px; }
@@ -77,8 +77,8 @@ button.danger { border-color: #6B2A2A; color: #FFB3B3; }
   #dash { grid-template-columns: 1fr; }
   #pRpm { flex: none; height: 38vh; }
   #pSpd { flex: none; height: 15vh; }
-  #sideCol { display: grid; grid-template-columns: 1fr 1fr; }
-  .side { height: 20vh; }
+  #sideCol { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+  .side { height: 18vh; }
   #tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* ---- short landscape phones ---- */
@@ -129,7 +129,7 @@ body { display: grid; grid-template-columns: minmax(0, 75fr) minmax(0, 25fr); gr
 #stRec, #btnBleTop, #btnMenu { display: none !important; }
 #pAx { flex: 0 0 26px; border-radius: 4px; }
 #pAx .readout { justify-content: center; padding: 0 10px; }
-#cAx, #cRpm, #cSpd, #cPow, #cEco { cursor: crosshair; touch-action: none; }
+#cAx, #cRpm, #cSpd, #cPow, #cEco, #cTemp { cursor: crosshair; touch-action: none; }
 /* section 2 */
 #rawHead, .rr { display: grid; grid-template-columns: 92px 62px 78px minmax(120px, 0.7fr) minmax(0, 1.6fr); gap: 10px; padding: 0 10px; }
 #rawHead { font-size: 11px; color: var(--text-4); padding-top: 4px; padding-bottom: 3px; border-bottom: 1px solid var(--line); flex: none; }
@@ -232,7 +232,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R15, 5 Dec 2026">R15</span>
+  <span class="rel" id="rel" title="Release R16, 5 Dec 2026">R16</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -287,6 +287,13 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
       </div>
       <div class="graph"><canvas id="cEco"></canvas></div>
     </div>
+    <div class="panel side">
+      <div class="head">
+        <div><div class="lbl">Engine temperature</div><div class="num val" id="vTempBox"><span id="vTemp">—</span><span class="unit">°C</span></div></div>
+        <div class="ref"><span id="rTemp1">Trip max —</span><br><span id="rTemp2" style="font-weight:600"></span></div>
+      </div>
+      <div class="graph"><canvas id="cTemp"></canvas></div>
+    </div>
   </div>
 </div>
 
@@ -314,7 +321,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R15</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R16</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -1694,6 +1701,7 @@ function drawRpm(now) {
 
 /* ---------- heat-map zones for the other graphs: blue low, green normal, yellow high, red warning ---------- */
 const ZONES = { speed: { low: 40, high: 80, warn: 110 }, econ: { low: 6, high: 10, warn: 15 } };
+function coolZones() { return { low: 70, high: P.cool.hot, warn: P.cool.tooHot }; }
 function powerZones() { const r = P.powerKw || 100; return { low: r * 0.2, high: r * 0.5, warn: r * 0.8 }; }
 function zoneIn(v, Z) { return v >= Z.warn ? C.red : v >= Z.high ? C.yellow : v >= Z.low ? C.green : C.blue; }
 function zoneGrad(g, Y, top, bottom, Z, a) {
@@ -1704,9 +1712,9 @@ function zoneGrad(g, Y, top, bottom, Z, a) {
 }
 
 /* ---------- a history graph in zone colours, with an optional dashed reference line ---------- */
-function drawLine(id, pts, now, Z, max, ref, extra) {
+function drawLine(id, pts, now, Z, max, ref, extra, min = 0) {
   const { g, W, H } = fit($(id)), PADR = 10, GW = W - PADR, TOP = 4;
-  const X = t => GW * (t - (vEnd(now) - WIN)) / WIN, Y = v => TOP + (H - TOP) * (1 - Math.max(0, Math.min(max, v)) / max);
+  const X = t => GW * (t - (vEnd(now) - WIN)) / WIN, Y = v => TOP + (H - TOP) * (1 - (Math.max(min, Math.min(max, v)) - min) / (max - min));
   if (ref != null) {
     g.setLineDash([4, 3]); g.strokeStyle = C.t4; g.lineWidth = 1;
     g.beginPath(); g.moveTo(0, Math.round(Y(ref)) + .5); g.lineTo(GW, Math.round(Y(ref)) + .5); g.stroke(); g.setLineDash([]);
@@ -1717,7 +1725,7 @@ function drawLine(id, pts, now, Z, max, ref, extra) {
   fillRuns(g, runs, zoneGrad(g, Y, 0, H, Z, '2A'), H); strokeRuns(g, runs, zoneGrad(g, Y, 0, H, Z), 2.2);
   extra && extra(g, W, H);
   playhead(g, X(now), H);
-  const live = { cSpd: S.hist.speed, cPow: D.hist.power, cEco: D.hist.econ }[id];
+  const live = { cSpd: S.hist.speed, cPow: D.hist.power, cEco: D.hist.econ, cTemp: S.hist.coolant }[id];
   const L = last(SRC ? (live || []) : pts);
   if (L && now - L[0] < 8000) dot(g, Math.min(GW, X(L[0])), Y(L[1]), zoneIn(L[1], Z));
   overlay(g, X, GW, H, id);
@@ -1834,6 +1842,12 @@ function frame(ts) {
     drawLine('cPow', SRC ? SRC.cPow : D.hist.power, now, powerZones(), pmax, D.peakKw || null);
     const s = S.session, avg = s && s.dist > 0.5 && s.fuel > 0 ? s.fuel / s.dist * 100 : null;
     drawLine('cEco', SRC ? SRC.cEco : D.hist.econ, now, ZONES.econ, 25, avg);
+    const cz = coolZones(), ct = SRC ? (SRC.cTemp || []) : (S.hist.coolant || []);
+    drawLine('cTemp', ct, now, cz, Math.max(120, P.cool.tooHot + 6), P.cool.hot, null, 20);
+    { const V = VIEW ? VIEW.values : S.values, c = V.coolant, all = (SRC ? SRC.cTemp : S.hist.coolant) || [];
+      $('vTemp').textContent = c != null ? fmt0(c) : '—'; $('vTempBox').style.color = c != null ? zoneIn(c, cz) : C.text;
+      const mx = all.length ? Math.max(...all.map(p => p[1])) : null;
+      $('rTemp1').textContent = 'Trip max ' + (mx != null ? fmt0(mx) + ' °C' : '—'); $('rTemp2').textContent = 'Hot from ' + cz.high + ' °C'; }
     renderReadouts(now); renderTiles(); renderStatus();
     afterFrame(now);
   } catch (e) { console.error(e); }
@@ -2100,7 +2114,7 @@ function shownRange() { const B = vEnd(performance.now()); return [(B - WIN - RP
 
 /* ---------- section 1: hover line, click to seek, drag to zoom, right-click to zoom out ---------- */
 const PTR = { hover: null, down: null, sel: null, on: null };
-const GRAPHS = ['cRpm', 'cAx', 'cSpd', 'cPow', 'cEco'];
+const GRAPHS = ['cRpm', 'cAx', 'cSpd', 'cPow', 'cEco', 'cTemp'];
 function timeAt(cv, clientX) {
   const r = cv.getBoundingClientRect(), GW = r.width - 10, [a, b] = shownRange();
   return a + Math.max(0, Math.min(1, (clientX - r.left) / GW)) * (b - a);
@@ -2335,7 +2349,7 @@ function loadDrive({ ev, rec }, name, kind) {
   // one pass over the whole drive: faint full-drive traces, figures and alerts
   WIN = (RP.dur + 2) * 1000; vEnd = () => abs(RP.dur); rpReset(); RP.cum = []; RP.collect = true; rpAdvance(RP.dur); RP.collect = false; RP.thrMin = D.thrMin;
   RP.H = Object.fromEntries(Object.entries(S.hist).map(([k, v]) => [k, v.slice()]));
-  RP.FULL = { rpm: (S.hist.rpm || []).slice(), cSpd: (S.hist.speed || []).slice(), cPow: D.hist.power.slice(), cEco: D.hist.econ.slice(), shifts: D.gear.shifts.slice() };
+  RP.FULL = { rpm: (S.hist.rpm || []).slice(), cSpd: (S.hist.speed || []).slice(), cPow: D.hist.power.slice(), cEco: D.hist.econ.slice(), cTemp: (S.hist.coolant || []).slice(), shifts: D.gear.shifts.slice() };
   RP.alerts = findAlerts(); RP.selAlert = null; renderAlerts();
   applyView();
   const lastRunning = [...ev].reverse().find(e => e.k === 'rpm' && e.v > 0);
