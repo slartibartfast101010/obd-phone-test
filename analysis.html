@@ -232,7 +232,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R26, 5 Dec 2026">R26</span>
+  <span class="rel" id="rel" title="Release R27, 5 Dec 2026">R27</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -321,7 +321,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R26</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R27</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -2019,12 +2019,33 @@ function parseCsv(text) {
 }
 const fmtVal = (def, v) => def.name + ' ' + (+v.toFixed(def.dp ?? 1)).toLocaleString('en-AU') + ' ' + def.unit;
 /* Raw log: one record per command sent to the adapter and its reply. Mode 01 replies and battery voltage become readings. */
+/* Subaru SSM (experimental, see the phone app): replies are 80 F0 10 <len> <data…> <checksum>; reads are by logical address. */
+function ssmReplyA(resp) {
+  const h = String(resp || '').replace(/[^0-9A-F]/gi, '').toUpperCase(), i = h.indexOf('80F010'); if (i < 0) return null;
+  const b = []; for (let k = i; k + 2 <= h.length; k += 2) b.push(parseInt(h.slice(k, k + 2), 16));
+  return b[3] > 0 && b.length >= 4 + b[3] ? b.slice(4, 4 + b[3]) : null;
+}
+const SSM_KEYS = { 0x07: ['load', v => v * 100 / 255], 0x08: ['coolant', v => v - 40], 0x0A: ['stft', v => (v - 128) * 100 / 128], 0x0B: ['ltft', v => (v - 128) * 100 / 128],
+  0x10: ['speed', v => v], 0x12: ['iat', v => v - 40], 0x15: ['throttle', v => v * 100 / 255], 0x1C: ['ecuv', v => v * 0.08] };
+const SSM_PAIRS = { 0x0F: [0x0E, 'rpm', (h, l) => (h * 256 + l) / 4], 0x14: [0x13, 'maf', (h, l) => (h * 256 + l) / 100] };
 function fromRaw(rows) {
-  const ev = [], rec = [];
+  const ev = [], rec = [], ssmLast = {};
+  const ssmPut = (t, a, b, out) => {
+    ssmLast[a] = [t, b];
+    if (SSM_KEYS[a]) { const [k, f] = SSM_KEYS[a]; out.push([k, f(b)]); }
+    const p = SSM_PAIRS[a]; if (p && ssmLast[p[0]] && t - ssmLast[p[0]][0] < 3000) out.push([p[1], p[2](ssmLast[p[0]][1], b)]);
+  };
   for (const [time, cmd, resp] of rows) {
     const t = Date.parse(time); if (!isFinite(t)) continue;
     const c = (cmd || '').trim().toUpperCase(); let dec = '';
-    if (c === 'ATRV') { const m = (resp || '').match(/(\d+(\.\d+)?)\s*V/i); if (m) { ev.push({ t, k: 'battery', v: +m[1] }); dec = 'Battery ' + m[1] + ' V'; } }
+    if (/^05A800[0-9A-F]{6}$/.test(c) || /^06A0000000[0-9A-F]{4}$/.test(c)) {
+      const d = ssmReplyA(resp), out = [];
+      if (d && d[0] === 0xE8 && c[2] === 'A' && c[3] === '8') ssmPut(t, parseInt(c.slice(6, 12), 16), d[1], out);
+      else if (d && d[0] === 0xE0) { const a0 = parseInt(c.slice(6, 12), 16); for (let i = 1; i < d.length; i++) ssmPut(t, a0 + i - 1, d[i], out); }
+      for (const [k, v] of out) if (Number.isFinite(v)) ev.push({ t, k, v });
+      dec = out.length ? 'SSM: ' + out.map(([k, v]) => k + ' ' + (+v.toFixed(1))).join(', ') : '';
+    }
+    else if (c === 'ATRV') { const m = (resp || '').match(/(\d+(\.\d+)?)\s*V/i); if (m) { ev.push({ t, k: 'battery', v: +m[1] }); dec = 'Battery ' + m[1] + ' V'; } }
     else if (c.startsWith('01') && c.length >= 4 && PIDS[c.slice(2, 4)]) {
       const pid = c.slice(2, 4), def = PIDS[pid];
       for (const line of (resp || '').split('|')) {
