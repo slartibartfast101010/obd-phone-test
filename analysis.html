@@ -232,7 +232,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R9, 5 Dec 2026">R9</span>
+  <span class="rel" id="rel" title="Release R10, 5 Dec 2026">R10</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -314,7 +314,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R9</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R10</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -1504,6 +1504,32 @@ function setProfile(id, quiet) {
   renderStatus();
 }
 
+/* A car's own profile, built from the engine spec the set-up works out (cars.details.engine). */
+const r100 = v => Math.round(v / 100) * 100, nf = v => Number(v).toLocaleString('en-AU');
+function profileFromSpec(e) {
+  const diesel = e.fuel === 'diesel', base = diesel ? PROFILES.diesel : PROFILES.petrol;
+  const red = +e.redline_rpm || base.redline, tLo = +e.torque_rpm_low || null, tHi = +e.torque_rpm_high || tLo;
+  const p = {
+    name: e.name || base.name, short: e.short || e.name || base.short, fuel: diesel ? 'diesel' : 'petrol', redline: red,
+    scaleMax: Math.ceil((red + 400) / 500) * 500,
+    zones: { low: tLo ? Math.max(r100(tLo * 0.75), (+e.idle_rpm || 800) + 400) : base.zones.low, high: tHi ? r100(Math.min(Math.max(tHi, (+e.power_rpm || 0) * 0.8), red * 0.85)) : base.zones.high, warn: r100(red - (diesel ? 400 : 500)) },
+    torque: tLo ? [tLo, tHi] : null, torqueLabel: tLo ? 'Max torque ' + (tHi > tLo ? nf(tLo) + '–' + nf(tHi) : nf(tLo)) + (e.torque_nm ? ' · ' + e.torque_nm + ' Nm' : '') : '',
+    powerKw: +e.power_kw || null, gears: e.gears || null,
+    cool: { hot: +e.coolant_hot_c || base.cool.hot, tooHot: +e.coolant_too_hot_c || base.cool.tooHot },
+    note: [e.engine, e.engine_code ? 'engine code ' + e.engine_code : '', e.power_kw ? e.power_kw + ' kW' + (e.power_rpm ? ' at ' + nf(e.power_rpm) + ' rpm' : '') : '', e.torque_nm ? e.torque_nm + ' Nm' : '', e.transmission].filter(Boolean).join(', ') + '. ' + (e.basis || '') + (e.confidence && e.confidence !== 'high' ? ' (' + e.confidence + ' confidence' + (e.alternatives ? '; could also be: ' + e.alternatives : '') + ')' : ''),
+  };
+  if (p.zones.high <= p.zones.low) p.zones.high = r100((p.zones.low + p.zones.warn) / 2);
+  return p;
+}
+function registerCarProfile(car) {
+  const e = car && car.details && car.details.engine; if (!e) return false;
+  PROFILES['car:' + car.id] = profileFromSpec(e); return true;
+}
+function refreshProfileOptions() {
+  const html = Object.entries(PROFILES).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
+  for (const id of ['profSel', 'aProf']) { const el = document.getElementById(id); if (el) { const v = el.value; el.innerHTML = html; if (PROFILES[v]) el.value = v; } }
+}
+
 /* ---------- derived channels: power, economy, gear, coasting ---------- */
 const D = { thrMin: Infinity, hist: { power: [], econ: [] }, peakKw: 0, coastKm: 0, gear: { clusters: [], last: [], cur: null, curT: 0, shifts: [] } };
 function pushD(key, now, v) { const h = D.hist[key]; h.push([now, v]); while (h.length && now - h[0][0] > WIN + 5000) h.shift(); }
@@ -2399,6 +2425,7 @@ const LocalStore = {
 const sbErr = r => { if (r.error) throw r.error; return r.data; };
 async function carFromRow(r) {
   const c = { id: r.id, name: r.name, profile: r.profile, vin: r.vin, details: r.details || {}, photo_path: r.photo_path, photo: null, fleet_id: r.fleet_id || null, fleet: r.fleets ? r.fleets.name : null };
+  if (registerCarProfile(c)) refreshProfileOptions();
   if (r.photo_path) { const u = await SB.storage.from('car-photos').createSignedUrl(r.photo_path, 3600); if (!u.error) c.photo = u.data.signedUrl; }
   return c;
 }
