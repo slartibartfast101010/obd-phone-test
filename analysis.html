@@ -61,6 +61,15 @@ button.danger { border-color: #6B2A2A; color: #FFB3B3; }
 .side .unit { font-family: Inter, sans-serif; font-size: 11px; font-weight: 400; color: var(--text-3); margin-left: 4px; }
 .side .ref { text-align: right; font-size: 10.5px; color: var(--text-3); line-height: 1.35; }
 .side .graph { flex: 1; margin-top: 2px; }
+/* power keeps its size; fuel use, temperature and the extra channels are compact strips (shown only when the car has the data) */
+.side { flex: 2.4; }
+.side.mini { flex: 1; min-height: 0; }
+.side.mini .head { padding: 3px 10px 0; align-items: center; }
+.side.mini .head > div:first-child { display: flex; align-items: baseline; gap: 8px; }
+.side.mini .val { font-size: 19px; }
+.side.mini .ref { font-size: 10px; line-height: 1.2; }
+.side.mini .ref br { display: none; } .side.mini .ref span + br + span::before { content: ' · '; }
+.side.xch.off { display: none; }
 
 /* ---- tiles ---- */
 #tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; flex: none; }
@@ -78,7 +87,7 @@ button.danger { border-color: #6B2A2A; color: #FFB3B3; }
   #pRpm { flex: none; height: 38vh; }
   #pSpd { flex: none; height: 15vh; }
   #sideCol { display: grid; grid-template-columns: 1fr 1fr 1fr; }
-  .side { height: 18vh; }
+  .side { height: 18vh; } .side.mini { height: 13vh; }
   #tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* ---- short landscape phones ---- */
@@ -232,7 +241,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R31, 5 Dec 2026">R31</span>
+  <span class="rel" id="rel" title="Release R32, 5 Dec 2026">R32</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -280,19 +289,47 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
       </div>
       <div class="graph"><canvas id="cPow"></canvas></div>
     </div>
-    <div class="panel side">
+    <div class="panel side mini">
       <div class="head">
         <div><div class="lbl" id="lEco">Economy now</div><div class="num val" style="color:var(--econ)"><span id="vEco">—</span><span class="unit" id="uEco">L/100 km</span></div></div>
         <div class="ref"><span id="rEco1">Trip avg —</span><br><span id="rEco2" style="font-weight:600"></span></div>
       </div>
       <div class="graph"><canvas id="cEco"></canvas></div>
     </div>
-    <div class="panel side">
+    <div class="panel side mini">
       <div class="head">
         <div><div class="lbl">Engine temperature</div><div class="num val" id="vTempBox"><span id="vTemp">—</span><span class="unit">°C</span></div></div>
         <div class="ref"><span id="rTemp1">Trip max —</span><br><span id="rTemp2" style="font-weight:600"></span></div>
       </div>
       <div class="graph"><canvas id="cTemp"></canvas></div>
+    </div>
+    <div class="panel side mini xch" id="pBoost">
+      <div class="head">
+        <div><div class="lbl">Boost</div><div class="num val" id="vBoostBox"><span id="vBoost">—</span><span class="unit">kPa</span></div></div>
+        <div class="ref"><span id="rBoost1"></span><br><span id="rBoost2" style="font-weight:600"></span></div>
+      </div>
+      <div class="graph"><canvas id="cBoost"></canvas></div>
+    </div>
+    <div class="panel side mini xch" id="pRail">
+      <div class="head">
+        <div><div class="lbl">Fuel rail pressure</div><div class="num val" id="vRailBox"><span id="vRail">—</span><span class="unit">bar</span></div></div>
+        <div class="ref"><span id="rRail1"></span><br><span id="rRail2" style="font-weight:600"></span></div>
+      </div>
+      <div class="graph"><canvas id="cRail"></canvas></div>
+    </div>
+    <div class="panel side mini xch" id="pCat">
+      <div class="head">
+        <div><div class="lbl">Exhaust temperature</div><div class="num val" id="vCatBox"><span id="vCat">—</span><span class="unit">°C</span></div></div>
+        <div class="ref"><span id="rCat1"></span><br><span id="rCat2" style="font-weight:600"></span></div>
+      </div>
+      <div class="graph"><canvas id="cCat"></canvas></div>
+    </div>
+    <div class="panel side mini xch" id="pLam">
+      <div class="head">
+        <div><div class="lbl">Lambda</div><div class="num val" id="vLamBox"><span id="vLam">—</span><span class="unit">λ</span></div></div>
+        <div class="ref"><span id="rLam1"></span><br><span id="rLam2" style="font-weight:600"></span></div>
+      </div>
+      <div class="graph"><canvas id="cLam"></canvas></div>
     </div>
   </div>
 </div>
@@ -321,7 +358,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R31</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R32</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -1599,7 +1636,43 @@ const isDiesel = () => P.fuel === 'diesel' || !!(S.elm && S.elm.diesel);
 function fuelLph(v = S.values) {
   if (v.fuelrate != null) return v.fuelrate;
   if (!isDiesel()) return v.maf != null ? v.maf * 3600 / (14.7 * 745) : null;
-  const kw = dieselKw(v.load, v.rpm); return kw == null ? null : kw * DIESEL_G_PER_KWH / 835;
+  // a diesel with a wideband lambda sensor: fuel = air / (lambda × 14.5); above λ 1.95 the sensor is at its limit (idle, overrun), so the estimate takes over
+  if (v.maf != null && v.lambda != null && v.lambda < 1.95) return v.maf / (v.lambda * 14.5) * 3600 / 835;
+  const kw = dieselKw(v.load, v.rpm); if (kw != null) return kw * DIESEL_G_PER_KWH / 835;
+  return v.maf != null && v.lambda != null ? v.maf / (v.lambda * 14.5) * 3600 / 835 : null;
+}
+
+/* Extra channels, each a compact graph shown only when the car reports it: boost (manifold minus barometric pressure),
+   fuel rail pressure, exhaust/catalyst temperature (the hottest sensor) and lambda. */
+const XCH = [
+  { id: 'Boost', key: 'boost', unit: 'kPa', Z: { low: 20, high: 90, warn: 160 }, max: () => 200, min: 0, dp: 0, ref: v => 'Max ' + v },
+  { id: 'Rail', key: 'railbar', unit: 'bar', Z: { low: 300, high: 1200, warn: 1700 }, max: () => 2000, min: 0, dp: 0, ref: v => 'Max ' + v },
+  { id: 'Cat', key: 'cat', unit: '°C', Z: { low: 200, high: 500, warn: 650 }, max: () => 800, min: 0, dp: 0, ref: v => 'Max ' + v, note: 'regeneration above 550 °C' },
+  { id: 'Lam', key: 'lambda', unit: 'λ', Z: { low: -1, high: 98, warn: 99 }, max: () => P.fuel === 'diesel' ? 2.05 : 1.3, min: () => P.fuel === 'diesel' ? 0.9 : 0.7, dp: 2, ref: v => 'Min ' + v, lo: true },
+];
+function drawExtra(now) {
+  for (const x of XCH) {
+    const pts = SRC ? (SRC['c' + x.id] || []) : (S.hist[x.key] || []), panel = $('p' + x.id); if (!panel) continue;
+    const off = !pts.length; if (panel.classList.contains('off') !== off) panel.classList.toggle('off', off);
+    if (off) continue;
+    drawLine('c' + x.id, pts, now, x.Z, x.max(), null, null, typeof x.min === 'function' ? x.min() : x.min);
+    const V = VIEW ? VIEW.values : S.values, v = V[x.key];
+    $('v' + x.id).textContent = v != null ? (+v).toFixed(x.dp) : '—'; $('v' + x.id + 'Box').style.color = v != null ? zoneIn(v, x.Z) : C.text;
+    const ext = x.lo ? Math.min(...pts.map(p => p[1])) : Math.max(...pts.map(p => p[1]));
+    $('r' + x.id + '1').textContent = x.ref((+ext).toFixed(x.dp)); $('r' + x.id + '2').textContent = x.note || '';
+  }
+}
+/* the extra channels as values: boost and rail pressure in bar are derived from the raw readings */
+const _xchAfter = afterValue;
+afterValue = (key, v, now) => {
+  _xchAfter(key, v, now);
+  if (key === 'map') { const b = S.values.baro != null ? S.values.baro : 101; setDerived('boost', Math.max(0, v - b), now); }
+  if (key === 'railp') setDerived('railbar', v / 100, now);
+  if (/^cat[1-4]$/.test(key)) setDerived('cat', Math.max(...['cat1', 'cat2', 'cat3', 'cat4'].map(k => S.values[k]).filter(x => x != null)), now);
+};
+function setDerived(key, v, now) {
+  S.values[key] = v; (S.hist[key] = S.hist[key] || []).push([now, v]);
+  const h = S.hist[key]; while (h.length && now - h[0][0] > HIST_SECONDS * 1000) h.shift();
 }
 
 /* ---------- derived channels: power, economy, gear, coasting ---------- */
@@ -1766,14 +1839,14 @@ function drawLine(id, pts, now, Z, max, ref, extra, min = 0) {
     g.setLineDash([4, 3]); g.strokeStyle = C.t4; g.lineWidth = 1;
     g.beginPath(); g.moveTo(0, Math.round(Y(ref)) + .5); g.lineTo(GW, Math.round(Y(ref)) + .5); g.stroke(); g.setLineDash([]);
   }
-  const gap = id === 'cTemp' ? 90000 : 8000;   // coolant is read every 10–30 s: join those points
+  const gap = /^c(Temp|Rail|Cat|Lam)$/.test(id) ? 90000 : 8000;   // coolant is read every 10–30 s: join those points
   if (GHOST && GHOST[id]) strokeRuns(g, tracePath(g, GHOST[id], X, Y, gap), 'rgba(195,202,211,0.22)', 1.4);
   const runs = tracePath(g, pts.filter(p => p[0] >= vEnd(now) - WIN - gap), X, Y, gap);
   g.fillStyle = zoneGrad(g, Y, 0, H, Z); g.fillRect(0, 0, 5, H);                                 // zone strip
   fillRuns(g, runs, zoneGrad(g, Y, 0, H, Z, '2A'), H); strokeRuns(g, runs, zoneGrad(g, Y, 0, H, Z), 2.2);
   extra && extra(g, W, H);
   playhead(g, X(now), H);
-  const live = { cSpd: S.hist.speed, cPow: D.hist.power, cEco: D.hist.econ, cTemp: S.hist.coolant }[id];
+  const live = { cSpd: S.hist.speed, cPow: D.hist.power, cEco: D.hist.econ, cTemp: S.hist.coolant, cBoost: S.hist.boost, cRail: S.hist.railbar, cCat: S.hist.cat, cLam: S.hist.lambda }[id];
   const L = last(SRC ? (live || []) : pts);
   if (L && now - L[0] < 8000) dot(g, Math.min(GW, X(L[0])), Y(L[1]), zoneIn(L[1], Z));
   overlay(g, X, GW, H, id);
@@ -1896,6 +1969,7 @@ function frame(ts) {
       $('vTemp').textContent = c != null ? fmt0(c) : '—'; $('vTempBox').style.color = c != null ? zoneIn(c, cz) : C.text;
       const mx = all.length ? Math.max(...all.map(p => p[1])) : null;
       $('rTemp1').textContent = 'Trip max ' + (mx != null ? fmt0(mx) + ' °C' : '—'); $('rTemp2').textContent = 'Hot from ' + cz.high + ' °C'; }
+    drawExtra(now);
     renderReadouts(now); renderTiles(); renderStatus();
     afterFrame(now);
   } catch (e) { console.error(e); }
@@ -2183,7 +2257,7 @@ function shownRange() { const B = vEnd(performance.now()); return [(B - WIN - RP
 
 /* ---------- section 1: hover line, click to seek, drag to zoom, right-click to zoom out ---------- */
 const PTR = { hover: null, down: null, sel: null, on: null };
-const GRAPHS = ['cRpm', 'cAx', 'cSpd', 'cPow', 'cEco', 'cTemp'];
+const GRAPHS = ['cRpm', 'cAx', 'cSpd', 'cPow', 'cEco', 'cTemp', 'cBoost', 'cRail', 'cCat', 'cLam'];
 function timeAt(cv, clientX) {
   const r = cv.getBoundingClientRect(), GW = r.width - 10, [a, b] = shownRange();
   return a + Math.max(0, Math.min(1, (clientX - r.left) / GW)) * (b - a);
@@ -2301,12 +2375,21 @@ function renderRaw() {
 function fuelSeries(H) {
   if ((H.fuelrate || []).length) return H.fuelrate;
   if (P.fuel === 'petrol') return (H.maf || []).map(([t, m]) => [t, m == null ? null : m * 3600 / (14.7 * 745)]);
+  const lam = H.lambda || [], maf = H.maf || [];
+  if (lam.length && maf.length) {   // air / (λ × 14.5); where λ is at the sensor limit fall back to the load × torque estimate
+    const near = (pts, t) => { let lo = 0, hi = pts.length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (pts[m][0] <= t) { r = pts[m]; lo = m + 1; } else hi = m - 1; } return r && t - r[0] < 15000 ? r[1] : null; };
+    return maf.map(([t, a]) => { const l = near(lam, t); if (a == null || l == null) return [t, null];
+      if (l < 1.95) return [t, a / (l * 14.5) * 3600 / 835];
+      const kw = P.torqueNm ? dieselKw(near(H.load || [], t), near(H.rpm || [], t)) : null; return [t, kw != null ? kw * DIESEL_G_PER_KWH / 835 : a / (l * 14.5) * 3600 / 835]; });
+  }
   const ld = H.load || [], rp = H.rpm || []; if (!ld.length || !rp.length || !P.torqueNm) return [];
   const out = []; let j = 0;
   for (const [t, l] of ld) { while (j + 1 < rp.length && rp[j + 1][0] <= t) j++; const kw = dieselKw(l, rp[j][1]); out.push([t, kw == null ? null : kw * DIESEL_G_PER_KWH / 835]); }
   return out;
 }
 /* ---------- section 3: navigation and drive figures ---------- */
+/* The value of a [t, v] series at time t (the last point at or before t, if recent enough). */
+function at2(pts, t, maxAge = 15000) { let lo = 0, hi = pts.length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (pts[m][0] <= t) { r = pts[m]; lo = m + 1; } else hi = m - 1; } return r && t - r[0] <= maxAge ? r[1] : null; }
 function statsFor(a, b) {
   const H = RP.H, inR = p => { const s = (p[0] - RP.base) / 1000; return s >= a && s <= b; };
   const integ = (pts, f) => { let sum = 0; for (let i = 1; i < pts.length; i++) { const dt = Math.min(5, (pts[i][0] - pts[i - 1][0]) / 1000); sum += f(pts[i - 1][1]) * dt; } return sum; };
@@ -2324,6 +2407,8 @@ function statsFor(a, b) {
     ['Max revs', mx(rp) != null ? fmt0(mx(rp)) + ' rpm' : '—'],
     ['Peak power', (() => { const pw = ((RP.FULL && RP.FULL.cPow) || []).filter(inR); return pw.length ? fmt0(mx(pw)) + ' kW' : '—'; })()],
     ['Fuel used', fuel != null ? fuel.toFixed(2) + ' L' : '—'],
+    ['Idling', (() => { const run = integ(rp, v => v > 400 ? 1 : 0), idle = integ(rp.filter(p => (at2(H.speed || [], p[0]) ?? 1) === 0), v => v > 400 ? 1 : 0); return run > 30 ? Math.round(idle / run * 100) + ' % of running time' : '—'; })()],
+    ['Fuel level', (() => { const f = (H.fuel || []).filter(inR); return f.length > 1 ? fmt0(f[0][1]) + ' → ' + fmt0(f[f.length - 1][1]) + ' %' : '—'; })()],
     ['Economy (est.)', fuel != null && dist > 0.3 ? (fuel / dist * 100).toFixed(1) + ' L/100 km' : '—'],
     ['Coolant max', mx(cool) != null ? fmt0(mx(cool)) + ' °C' : '—'],
     ['Battery', bat.length ? Math.min(...bat.map(p => p[1])).toFixed(1) + '–' + mx(bat).toFixed(1) + ' V' : '—'],
@@ -2402,7 +2487,7 @@ function findAlerts() {
   if (turbo) add(episodes(rpm, p => p[1] >= 2200 && (at(load, p[0]) ?? 0) >= 90 && (at(map, p[0]) ?? 999) < 140, 4), C.yellow, 'Low boost at full load',
     e => 'under 140 kPa at full throttle' + dur(e) + ': check for a boost leak', 3);
   // 3 over-boost
-  add(episodes(map, p => p[1] >= 250, 10), C.red, 'Boost very high', e => 'up to ' + fmt0(maxOf(e)) + ' kPa (absolute)' + dur(e));
+  // (no over-boost rule: the standard boost reading stops at 255 kPa, below where over-boost starts on most diesels)
   // 4 hot intake air under load: heat soak, the intercooler isn't keeping up; costs power
   add(episodes(iat, p => p[1] >= 60 && (at(load, p[0]) ?? 0) >= 70, 20), C.yellow, 'Hot intake air under load', e => 'up to ' + fmt0(maxOf(e)) + ' °C' + dur(e));
   // 5 working hard before warm-up
@@ -2428,6 +2513,36 @@ function findAlerts() {
     const recent = load.filter(p => p[0] <= prev[0] && prev[0] - p[0] <= 60000);
     if (recent.length && recent.some(p => p[1] >= 80)) out.push({ a: sec(prev), b: sec(prev), c: C.yellow, title: 'Stopped straight after hard work', detail: 'heavy load in the last minute before switching off: idle 30–60 s first to cool the turbo' });
   }
+  // ---- diesel and sensor rules for the newer readings ----
+  const cat = H.cat || [], rail = H.railbar || [], lam = H.lambda || [], ped = H.pedal || [], ped2 = H.pedal2 || [], lvl = H.fuel || [];
+  // DPF regeneration: exhaust/catalyst temperature held above 550 °C
+  const regens = episodes(cat, p => p[1] >= 550, 60).filter(e => e.b - e.a >= 30);
+  for (const e of regens) {
+    const stopAfter = rpm.find(p => p[0] > e.pts[e.pts.length - 1][0] && p[1] < 300), dataEnd = RP.dur - e.b < 60;
+    const cut = (stopAfter && sec(stopAfter) - e.b < 60) || (dataEnd && cat.length && cat[cat.length - 1][1] >= 500);
+    out.push({ a: e.a, b: e.b, c: cut ? C.yellow : C.blue, title: cut ? 'DPF regeneration interrupted' : 'DPF regeneration',
+      detail: 'exhaust up to ' + fmt0(maxOf(e)) + ' °C for ' + Math.round((e.b - e.a) / 60 * 10) / 10 + ' min' + (cut ? ': the engine was switched off during the burn; let it finish (keep driving) next time' : '') });
+  }
+  RP.regens = regens.length;
+  // fuel rail pressure low under heavy load
+  if (rail.length) add(episodes(rpm, p => p[1] >= 2000 && (at(load, p[0]) ?? 0) >= 85 && (at(rail, p[0], 15000) ?? 9999) < 600, 10), C.yellow, 'Fuel rail pressure low under load', e => 'under 600 bar at full load' + dur(e) + ': fuel filter, pump or pressure regulator', 2);
+  // smoke / over-fuelling: lambda too rich under load (diesel)
+  if (diesel && lam.length) add(episodes(lam, p => p[1] < 1.15 && (at(load, p[0]) ?? 0) >= 70, 20), C.yellow, 'Rich mixture under load (smoke)', e => 'lambda down to ' + minOf(e).toFixed(2) + dur(e) + ': air leak, turbo or injector issue');
+  // the two accelerator pedal sensors should move together
+  if (ped.length > 20 && ped2.length > 20) {
+    const pairs = ped.map(p => [p[0], p[1], at(ped2, p[0], 4000)]).filter(x => x[2] != null && x[1] > 10);
+    if (pairs.length > 10) {
+      const k = pairs.map(x => x[2] / x[1]).sort((a, b) => a - b)[pairs.length >> 1];
+      add(episodes(ped.map(p => [p[0], Math.abs((at(ped2, p[0], 4000) ?? p[1] * k) - p[1] * k)]), p => p[1] > 12, 5), C.red, 'Accelerator pedal sensors disagree', e => 'the two sensors differ by up to ' + fmt0(maxOf(e)) + ' %: have the pedal checked', 2);
+    }
+  }
+  // refuel during the drive, and fuel lost since the previous drive
+  for (let i = 1; i < lvl.length; i++) if (lvl[i][1] - lvl[i - 1][1] >= 10 && lvl[i][0] - lvl[i - 1][0] < 600000) out.push({ a: sec(lvl[i]), b: sec(lvl[i]), c: C.blue, title: 'Refuelled', detail: 'fuel level ' + fmt0(lvl[i - 1][1]) + ' → ' + fmt0(lvl[i][1]) + ' %' });
+  if (lvl.length) { const prev = (typeof DRIVES !== 'undefined' ? DRIVES : []).filter(d => d.t0 < RP.t0 && d.summary && d.summary.fuelEnd != null).sort((a, b) => b.t0 - a.t0)[0];
+    if (prev && prev.summary.fuelEnd - lvl[0][1] >= 5) out.push({ a: 0, b: 0, c: C.red, title: 'Fuel level dropped while parked', detail: fmt0(prev.summary.fuelEnd) + ' % at the end of the last drive, ' + fmt0(lvl[0][1]) + ' % now' });
+    else if (prev && lvl[0][1] - prev.summary.fuelEnd >= 10) out.push({ a: 0, b: 0, c: C.blue, title: 'Refuelled since the last drive', detail: fmt0(prev.summary.fuelEnd) + ' → ' + fmt0(lvl[0][1]) + ' %' }); }
+  // boost reading at the top of its scale: real boost is higher than shown
+  const top = map.find(p => p[1] >= 254); if (top) out.push({ a: sec(top), b: sec(top), c: C.blue, title: 'Boost above the reading’s range', detail: 'the standard boost reading tops out at 255 kPa (about 1.5 bar boost); real boost was higher' });
   // fault codes read at connect (modes 03 stored, 07 pending, 0A permanent), and distance driven with the warning light on
   const dpn = RP.rec.find(r => /^ATDPN$/i.test(String(r.a).trim()) && r.b), isCan = dpn ? /[6-9]\s*$/.test(String(dpn.b).trim()) : null;
   const seenCodes = new Set();
@@ -2480,7 +2595,7 @@ function loadDrive({ ev, rec }, name, kind) {
   // one pass over the whole drive: faint full-drive traces, figures and alerts
   WIN = (RP.dur + 2) * 1000; vEnd = () => abs(RP.dur); rpReset(); RP.cum = []; RP.collect = true; rpAdvance(RP.dur); RP.collect = false; RP.thrMin = D.thrMin;
   RP.H = Object.fromEntries(Object.entries(S.hist).map(([k, v]) => [k, v.slice()]));
-  RP.FULL = { rpm: (S.hist.rpm || []).slice(), cSpd: (S.hist.speed || []).slice(), cPow: D.hist.power.slice(), cEco: D.hist.econ.slice(), cTemp: (S.hist.coolant || []).slice(), shifts: D.gear.shifts.slice() };
+  RP.FULL = { rpm: (S.hist.rpm || []).slice(), cSpd: (S.hist.speed || []).slice(), cPow: D.hist.power.slice(), cEco: D.hist.econ.slice(), cTemp: (S.hist.coolant || []).slice(), cBoost: (S.hist.boost || []).slice(), cRail: (S.hist.railbar || []).slice(), cCat: (S.hist.cat || []).slice(), cLam: (S.hist.lambda || []).slice(), shifts: D.gear.shifts.slice() };
   RP.alerts = findAlerts(); RP.selAlert = null; renderAlerts();
   applyView();
   const lastRunning = [...ev].reverse().find(e => e.k === 'rpm' && e.v > 0);
@@ -2595,6 +2710,7 @@ const LocalStore = {
   savePhoto: async (c, dataUrl) => { c.photo = dataUrl; await dbPut('cars', c); },
 };
 const sbErr = r => { if (r.error) throw r.error; return r.data; };
+const STREAMED = {};   // streamed drives already fetched: last batch number and text, so live updates fetch only what's new
 async function carFromRow(r) {
   const c = { id: r.id, name: r.name, profile: r.profile, vin: r.vin, details: r.details || {}, photo_path: r.photo_path, photo: null, fleet_id: r.fleet_id || null, fleet: r.fleets ? r.fleets.name : null };
   if (registerCarProfile(c)) refreshProfileOptions();
@@ -2611,19 +2727,28 @@ const ServerStore = {
   },
   async drives(carId) {
     const rows = sbErr(await SB.from('drives').select('id,car_id,started_at,ended_at,kind,source,file_path,summary,archived').eq('car_id', carId));
-    return rows.map(r => ({ id: r.id, carId: r.car_id, name: r.source || '', kind: r.kind, t0: Date.parse(r.started_at), summary: r.summary || {}, archived: r.archived, file_path: r.file_path }));
+    return rows.map(r => ({ id: r.id, carId: r.car_id, name: r.source || '', kind: r.kind, t0: Date.parse(r.started_at), ended: r.ended_at, summary: r.summary || {}, archived: r.archived, file_path: r.file_path }));
   },
   async driveText(d) {
     if (d.kind !== 'stream') return await sbErr(await SB.storage.from('drive-files').download(d.file_path)).text();
     // a streamed drive: put its batches back together as a raw log, 1,000 batches per request
     const q = v => { v = String(v ?? ''); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    const lines = ['time,command,response'];
+    const lines = ['time,command,response']; const c = STREAMED[d.id] = { seq: 0, text: '' };
     for (let from = 0; ; from += 1000) {
       const part = sbErr(await SB.from('batches').select('seq,raw').eq('drive_id', d.id).order('seq').range(from, from + 999));
-      for (const b of part) for (const r of b.raw || []) lines.push(r.map(q).join(','));
+      for (const b of part) { for (const r of b.raw || []) lines.push(r.map(q).join(',')); c.seq = Math.max(c.seq, b.seq); }
       if (part.length < 1000) break;
     }
-    return lines.join('\n');
+    return (c.text = lines.join('\n'));
+  },
+  /* the batches that arrived since the drive was opened (a drive still streaming from a phone), appended to its text */
+  async moreText(d) {
+    const c = STREAMED[d.id]; if (d.kind !== 'stream' || !c) return null;
+    const q = v => { v = String(v ?? ''); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const part = sbErr(await SB.from('batches').select('seq,raw').eq('drive_id', d.id).gt('seq', c.seq).order('seq').limit(500));
+    if (!part.length) return null;
+    const add = []; for (const b of part) { for (const r of b.raw || []) add.push(r.map(q).join(',')); c.seq = Math.max(c.seq, b.seq); }
+    return (c.text += '\n' + add.join('\n'));
   },
   async saveDrive(m) {
     const path = USER.id + '/' + m.carId + '/' + new Date(m.t0).toISOString().replace(/[:.]/g, '-') + '-' + (m.kind === 'raw log' ? 'raw' : 'values') + '.csv';
@@ -2661,6 +2786,8 @@ function driveSummary() {
     ltft: mean((H.ltft || []).map(p => p[1])), charge: median((H.battery || []).filter(p => running(p[0])).map(p => p[1])),
     fuelCut: (RP.cum && RP.cum.length) ? RP.cum[RP.cum.length - 1][1] : 0,
     alerts: RP.alerts.filter(a => !/^No data/.test(a.title)).length,
+    regens: RP.regens || 0, fuelStart: (H.fuel || []).length ? H.fuel[0][1] : null, fuelEnd: (H.fuel || []).length ? H.fuel[H.fuel.length - 1][1] : null,
+    idle: (() => { const r = (H.rpm || []).filter(p => p[1] > 400); if (r.length < 10) return null; const i = r.filter(p => (at2(H.speed || [], p[0]) ?? 1) === 0).length; return Math.round(i / r.length * 100); })(),
   };
 }
 async function saveDrive(text, name) {
@@ -2721,6 +2848,8 @@ $('showArch').onchange = () => renderDrives();
 /* Trends: one small bar chart per measure, oldest drive on the left; the open drive is highlighted. */
 const TRENDS = [
   ['Economy', 'L/100 km', s => s.econ, 1, 'lower is better'],
+  ['Idle share', '%', s => s.idle, 0, 'share of running time standing still'],
+  ['DPF regenerations', '', s => s.regens, 0, 'diesels with an exhaust temperature reading'],
   ['Distance', 'km', s => s.dist, 1],
   ['Warm-up to 80 °C', 'min', s => s.warmup != null ? s.warmup / 60 : null, 1, 'cold starts only; slower over time can mean a thermostat stuck open'],
   ['Long-term fuel trim', '%', s => s.ltft, 1, 'drift away from 0 points to leaks or a tired sensor'],
@@ -2887,6 +3016,32 @@ $('copyGo').onclick = async () => {
   }
   startDesk();
 })();
+
+/* Live: every 10 s, refresh the car's drive list, and grow the open drive if it is still streaming from a phone.
+   The view stays where it is; if it was showing the end of the drive (or following), it moves on with the new data. */
+const LIVE = { busy: false };
+setInterval(async () => {
+  if (LIVE.busy || STORE.kind !== 'server' || !CAR || document.hidden) return;
+  LIVE.busy = true;
+  try {
+    const fresh = await STORE.drives(CAR.id);
+    const key = ds => ds.map(d => d.id + (d.ended || '') + (d.archived ? 'a' : '')).sort().join();
+    if (key(fresh) !== key(DRIVES)) await renderDrives();
+    const d = DRIVES.find(x => x.id === RP.driveId);
+    if (d && d.kind === 'stream' && (!d.ended || Date.now() - Date.parse(d.ended) < 120000)) {
+      const text = await STORE.moreText(d);
+      if (text) {
+        const z = RP.zoom.slice(), m = RP.mode, vt = RP.vt, atEnd = RP.mode === 'follow' || vt >= RP.dur - 3, playing = RP.playing;
+        if (openText(text, d.name)) {
+          RP.driveId = d.id; RP.zoom = z; RP.mode = m; applyView(); rpSeek(atEnd ? RP.dur : vt);
+          if (playing) rpPlay(true, 1);
+        }
+      }
+      $('fileName').textContent += d.ended ? '' : ' · live';
+    }
+  } catch (e) { console.error(e); }
+  LIVE.busy = false;
+}, 10000);
 </script>
 </body>
 </html>
