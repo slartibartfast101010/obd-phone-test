@@ -72,14 +72,14 @@ async function vpic(vin: string): Promise<Record<string, string>> {
 }
 
 const PROFILE_PROMPT = `You build an engine profile for a car telemetry app from what is known about one car. The facts below come from photos of the car and its VIN plate, and from a public VIN database (the US NHTSA decoder, which can be incomplete or wrong for cars sold outside the US: trust the photos and the VIN's own meaning over it when they disagree).
-Work out the exact engine and gearbox this car most likely has, using your knowledge of the maker's models for that market, year and engine code. Then reply with one JSON object and nothing else, with these keys:
+Work out the exact engine and gearbox this car most likely has, using your knowledge of the maker's models for that market, year and engine code. The engine number usually starts with the exact engine variant (e.g. "EJ201" in "EJ201GWTAE" is the SOHC version, not the EJ204 or EJ205): use that full variant, not just the family code. A transmission code identifies manual or automatic. Then reply with one JSON object and nothing else, with these keys:
 "name": e.g. "Audi A4 · 1.8T BFB", "short": e.g. "Audi A4 1.8T",
 "engine": plain description, e.g. "1.8 L turbo petrol, 4 cylinders", "engine_code": string or null,
 "fuel": "petrol" or "diesel", "displacement_l": number, "cylinders": number, "aspiration": "turbo", "supercharged" or "natural",
 "power_kw": number, "power_rpm": number, "torque_nm": number, "torque_rpm_low": number, "torque_rpm_high": number (the flat top of the torque curve; the same as low if it peaks at one speed),
 "redline_rpm": number, "idle_rpm": number,
 "transmission": e.g. "5-speed automatic (Multitronic CVT)", "gears": number of fixed forward gears, or null for a CVT,
-"coolant_hot_c": the coolant temperature that is high but still normal for this engine, "coolant_too_hot_c": the temperature that means overheating,
+"coolant_hot_c": the coolant temperature just above the normal operating band, worth a caution (usually 103 to 110 for modern petrol engines; not the thermostat opening temperature), "coolant_too_hot_c": the temperature that means overheating,
 "confidence": "high", "medium" or "low", how sure you are this is the right engine,
 "alternatives": other engines this car could have, one short phrase, or null,
 "basis": one sentence on what you based this on.
