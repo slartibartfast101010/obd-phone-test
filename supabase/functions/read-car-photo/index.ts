@@ -41,25 +41,30 @@ Deno.serve(async (req: Request) => {
   const mediaType = ["image/jpeg", "image/png", "image/webp"].includes(body.media_type || "") ? body.media_type! : "image/jpeg";
   if (!image || image.length > 7_000_000) return json({ error: "Send one photo of up to about 5 MB." }, 400);
 
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
+  let r: Response;
+  try { r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
-    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    headers: { "authorization": "Bearer " + key, "anthropic-version": "2026-10-21", "content-type": "application/json" },
     body: JSON.stringify({
       model: Deno.env.get("READER_MODEL") || "claude-haiku-5-5",
-      max_tokens: 400,
+      max_tokens: 8000,   // the model thinks first (on by default); stamped VINs can take a few thousand tokens
       messages: [{ role: "user", content: [
         { type: "image", source: { type: "base64", media_type: mediaType, data: image } },
         { type: "text", text: PROMPT },
       ] }],
     }),
-  });
-  if (!r.ok) return json({ error: "The AI reader refused the request (" + r.status + ").", detail: (await r.text()).slice(0, 300) }, 502);
+  }); } catch (e) { console.log("READER-FAIL", "Could not reach Anthropic:", String(e)); return json({ error: "Could not reach the AI service.", detail: String(e) }, 502); }
+  if (!r.ok) {
+    const detail = (await r.text()).slice(0, 500);
+    console.log("READER-FAIL", "Anthropic API refused: " + r.status + " " + detail);   // shows in the function logs (never includes the key)
+    return json({ error: "The AI reader refused the request (" + r.status + ").", detail }, 502);
+  }
   const out = await r.json();
   const text = (out.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("");
   const m = text.match(/\{[\s\S]*\}/);
-  if (!m) return json({ error: "The AI reader gave no usable answer." }, 502);
+  if (!m) { console.log("READER-FAIL", "No JSON in answer:", out.stop_reason, JSON.stringify(out).slice(0, 800)); return json({ error: "The AI reader gave no usable answer (no JSON).", detail: JSON.stringify(out).slice(0, 300) }, 502); }
   let res: Record<string, unknown>;
-  try { res = JSON.parse(m[0]); } catch { return json({ error: "The AI reader gave no usable answer." }, 502); }
+  try { res = JSON.parse(m[0]); } catch (e) { console.log("READER-FAIL", "Bad JSON in answer:", String(e), text.slice(0, 800)); return json({ error: "The AI reader gave no usable answer (bad JSON).", detail: text.slice(0, 300) }, 502); }
   // tidy and validate
   const vin = typeof res.vin === "string" ? res.vin.toUpperCase().replace(/[^A-Z0-9]/g, "") : null;
   res.vin = vin && /^[A-HJ-NPR-Z0-9]{17}$/.test(vin) ? vin : null;
