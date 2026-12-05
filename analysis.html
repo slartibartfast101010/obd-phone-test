@@ -232,7 +232,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R16, 5 Dec 2026">R16</span>
+  <span class="rel" id="rel" title="Release R17, 5 Dec 2026">R17</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -321,7 +321,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R16</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R17</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -2319,6 +2319,45 @@ function findAlerts() {
     const lt = H.ltft || [];
     const tot = H.stft.map(p => { let l = 0; for (let i = lt.length - 1; i >= 0; i--) if (lt[i][0] <= p[0]) { l = lt[i][1]; break; } return [p[0], p[1] + l]; });
     add(episodes(tot, p => Math.abs(p[1]) > 10, 10), C.yellow, 'Fuel mixture off', e => 'total trim ' + (maxOf(e) > 10 ? '+' + maxOf(e).toFixed(1) : minOf(e).toFixed(1)) + ' %' + dur(e));
+  }
+  /* ---- driving and engine-care rules (built for the diesel utes, most apply to any car) ---- */
+  const at = (pts, t, maxAge = 12000) => { let lo = 0, hi = pts.length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (pts[m][0] <= t) { r = pts[m]; lo = m + 1; } else hi = m - 1; } return r && t - r[0] <= maxAge ? r[1] : null; };
+  const rpm = H.rpm || [], spd = H.speed || [], load = H.load || [], map = H.map || [], iat = H.iat || [], cool = H.coolant || [];
+  const diesel = P.fuel === 'diesel', turbo = map.some(p => p[1] > 135);
+  const avg = e => e.pts.reduce((x, p) => x + p[1], 0) / e.pts.length;
+  // 1 lugging: heavy load at low revs strains the drivetrain and (on a diesel) makes soot
+  const lugRpm = diesel ? 1400 : 1600;
+  add(episodes(rpm, p => p[1] > 500 && p[1] < lugRpm && (at(load, p[0]) ?? 0) >= 85 && (at(spd, p[0], 3000) ?? 0) > 5, 3), C.yellow, 'Lugging the engine',
+    e => 'full load below ' + fmt0(lugRpm) + ' rpm' + dur(e) + ': change down a gear', 4);
+  // 2 boost too low at full load: a split intercooler hose, leaking clamp or a lazy turbo
+  if (turbo) add(episodes(rpm, p => p[1] >= 2200 && (at(load, p[0]) ?? 0) >= 90 && (at(map, p[0]) ?? 999) < 140, 4), C.yellow, 'Low boost at full load',
+    e => 'under 140 kPa at full throttle' + dur(e) + ': check for a boost leak', 3);
+  // 3 over-boost
+  add(episodes(map, p => p[1] >= 250, 10), C.red, 'Boost very high', e => 'up to ' + fmt0(maxOf(e)) + ' kPa (absolute)' + dur(e));
+  // 4 hot intake air under load: heat soak, the intercooler isn't keeping up; costs power
+  add(episodes(iat, p => p[1] >= 60 && (at(load, p[0]) ?? 0) >= 70, 20), C.yellow, 'Hot intake air under load', e => 'up to ' + fmt0(maxOf(e)) + ' °C' + dur(e));
+  // 5 working hard before warm-up
+  add(episodes(rpm, p => (at(cool, p[0], 20000) ?? 99) < 60 && (p[1] >= 3000 || (at(load, p[0]) ?? 0) >= 80), 3), C.yellow, 'Worked hard while cold',
+    e => 'coolant under 60 °C, up to ' + fmt0(maxOf(e)) + ' rpm' + dur(e), 2);
+  // 6 long idle: wasted fuel, and on a diesel unburnt fuel and soot build up
+  add(episodes(rpm, p => p[1] > 400 && p[1] < 1100 && (at(spd, p[0], 3000) ?? 1) === 0, 15), C.blue, 'Long idle',
+    e => Math.round((e.b - e.a) / 60) + ' min standing with the engine running', 300);
+  // 7 harsh braking and acceleration, from the speed trace (≈ 3.3 m/s² = 12 km/h per second)
+  const harsh = [];
+  for (let i = 1; i < spd.length; i++) {
+    const dt = (spd[i][0] - spd[i - 1][0]) / 1000; if (dt <= 0 || dt > 2.5) continue;
+    const r = (spd[i][1] - spd[i - 1][1]) / dt;
+    if (Math.abs(r) > 40) continue;   // faster than any car can change speed: a glitch or a gap in the data
+    if (r <= -12 && spd[i - 1][1] > 20) harsh.push([spd[i][0], r, 'b']); else if (r >= 12 && r <= 25) harsh.push([spd[i][0], r, 'a']);
+  }
+  for (const k of ['b', 'a']) add(episodes(harsh.filter(h => h[2] === k), () => true, 3), C.yellow, k === 'b' ? 'Harsh braking' : 'Hard acceleration',
+    e => (k === 'b' ? 'slowing at ' : 'gaining ') + Math.abs(k === 'b' ? minOf(e) : maxOf(e)).toFixed(0) + ' km/h per second');
+  // 8 stopped hot: engine switched off straight after hard work, without letting the turbo cool
+  if (turbo) for (let i = 1; i <= rpm.length; i++) {
+    const prev = rpm[i - 1], next = rpm[i], stopped = prev[1] > 400 && (next ? next[1] < 300 || next[0] - prev[0] > 20000 : (at(spd, prev[0], 5000) ?? 1) === 0);
+    if (!stopped) continue;
+    const recent = load.filter(p => p[0] <= prev[0] && prev[0] - p[0] <= 60000);
+    if (recent.length && recent.some(p => p[1] >= 80)) out.push({ a: sec(prev), b: sec(prev), c: C.yellow, title: 'Stopped straight after hard work', detail: 'heavy load in the last minute before switching off: idle 30–60 s first to cool the turbo' });
   }
   for (let i = 1; i < RP.ev.length; i++) { const g = RP.ev[i].s - RP.ev[i - 1].s; if (g > 5) out.push({ a: RP.ev[i - 1].s, b: RP.ev[i].s, c: C.t4, title: 'No data for ' + Math.round(g) + ' s', detail: 'adapter dropout, or the engine was off' }); }
   return out.sort((x, y) => x.a - y.a);
