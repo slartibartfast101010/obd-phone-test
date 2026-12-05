@@ -232,7 +232,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R29, 5 Dec 2026">R29</span>
+  <span class="rel" id="rel" title="Release R30, 5 Dec 2026">R30</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -321,7 +321,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R29</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R30</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -1543,6 +1543,21 @@ for (const [pid, d] of Object.entries({
   'A6': { key: 'odo',     name: 'Odometer',                  unit: 'km',   f: (a, b, c, d) => ((a * 16777216) + (b << 16) + (c << 8) + d) / 10, dp: 1 },
 })) if (!PIDS[pid]) PIDS[pid] = d;
 
+/* Fault-code meanings: the common diesel and modern-engine codes the built-in (petrol-era) list lacks. */
+Object.assign(DTC_TEXT, {
+  P2BAC: 'NOx exceedance – EGR deactivated', P2BAD: 'NOx exceedance – root cause unknown', P2BAE: 'NOx exceedance – insufficient reductant',
+  P20EE: 'SCR NOx catalyst efficiency below threshold', P20E8: 'Reductant (AdBlue) pressure too low', P203F: 'Reductant (AdBlue) level too low',
+  P2002: 'Diesel particulate filter efficiency below threshold', P2463: 'Diesel particulate filter – soot accumulation', P242F: 'Diesel particulate filter restriction – ash accumulation',
+  P2452: 'DPF differential pressure sensor circuit', P2453: 'DPF differential pressure sensor range/performance', P244A: 'DPF differential pressure too low', P244B: 'DPF differential pressure too high',
+  P0400: 'EGR flow malfunction', P0401: 'EGR flow insufficient', P0402: 'EGR flow excessive', P0403: 'EGR control circuit', P0404: 'EGR range/performance', P0405: 'EGR sensor A circuit low', P0406: 'EGR sensor A circuit high',
+  P0087: 'Fuel rail/system pressure too low', P0088: 'Fuel rail/system pressure too high', P0093: 'Fuel system large leak detected', P0191: 'Fuel rail pressure sensor range/performance',
+  P0299: 'Turbocharger underboost', P0234: 'Turbocharger overboost', P0045: 'Turbocharger boost control solenoid circuit', P2263: 'Turbo boost system performance',
+  P0380: 'Glow plug/heater circuit A', P0670: 'Glow plug control module circuit', P0671: 'Cylinder 1 glow plug circuit', P0672: 'Cylinder 2 glow plug circuit', P0673: 'Cylinder 3 glow plug circuit', P0674: 'Cylinder 4 glow plug circuit', P0683: 'Glow plug control module communication',
+  P0201: 'Injector circuit – cylinder 1', P0202: 'Injector circuit – cylinder 2', P0203: 'Injector circuit – cylinder 3', P0204: 'Injector circuit – cylinder 4', P0205: 'Injector circuit – cylinder 5', P0206: 'Injector circuit – cylinder 6',
+  P0544: 'Exhaust gas temperature sensor circuit (bank 1 sensor 1)', P0471: 'Exhaust pressure sensor range/performance', P0016: 'Crankshaft/camshaft position correlation',
+  P0335: 'Crankshaft position sensor A circuit', P0340: 'Camshaft position sensor A circuit', P0480: 'Cooling fan control circuit', P0562: 'System voltage low', P0563: 'System voltage high',
+});
+
 /* A car's own profile, built from the engine spec the set-up works out (cars.details.engine). */
 const r100 = v => Math.round(v / 100) * 100, nf = v => Number(v).toLocaleString('en-AU');
 function profileFromSpec(e) {
@@ -2427,7 +2442,7 @@ function findAlerts() {
     const kind = { '03': 'stored', '07': 'pending', '0A': 'permanent' }[m];
     for (const c of codes) {
       if (seenCodes.has(kind + c)) continue; seenCodes.add(kind + c);
-      out.push({ a: r.s, b: r.s, c: kind === 'pending' ? C.yellow : C.red, title: 'Fault code ' + c + ' (' + kind + ')', detail: (DTC_TEXT[c] || 'manufacturer-specific or less common code') + ', read when connecting' });
+      out.push({ a: r.s, b: r.s, c: kind === 'pending' ? C.yellow : C.red, title: 'Fault code ' + c + ' (' + kind + ')', detail: (DTC_TEXT[c] || 'not in our code list') + ', read when connecting · <a href="https://www.google.com/search?q=' + c + '+fault+code" target="_blank" rel="noopener" style="color:var(--series-1)">look up</a>' });
     }
   }
   const mil = (H.distmil || []).find(p => p[1] > 0);
