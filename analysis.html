@@ -232,7 +232,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R17, 5 Dec 2026">R17</span>
+  <span class="rel" id="rel" title="Release R18, 5 Dec 2026">R18</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -321,7 +321,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R17</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R18</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -1614,10 +1614,10 @@ function fit(cv) {
   return { g, W, H };
 }
 /* Build a path from [t, v] points; gaps over 8 s or null values break the line. Returns the runs for filling. */
-function tracePath(g, pts, X, Y) {
+function tracePath(g, pts, X, Y, maxGap = 8000) {
   const runs = []; let run = null, lastT = null;
   for (const [t, v] of pts) {
-    if (v == null || (lastT != null && t - lastT > 8000)) { run = null; lastT = v == null ? null : t; if (v == null) continue; }
+    if (v == null || (lastT != null && t - lastT > maxGap)) { run = null; lastT = v == null ? null : t; if (v == null) continue; }
     if (!run) { run = []; runs.push(run); }
     run.push([X(t), Y(v)]); lastT = t;
   }
@@ -1719,8 +1719,9 @@ function drawLine(id, pts, now, Z, max, ref, extra, min = 0) {
     g.setLineDash([4, 3]); g.strokeStyle = C.t4; g.lineWidth = 1;
     g.beginPath(); g.moveTo(0, Math.round(Y(ref)) + .5); g.lineTo(GW, Math.round(Y(ref)) + .5); g.stroke(); g.setLineDash([]);
   }
-  if (GHOST && GHOST[id]) strokeRuns(g, tracePath(g, GHOST[id], X, Y), 'rgba(195,202,211,0.22)', 1.4);
-  const runs = tracePath(g, pts.filter(p => p[0] >= vEnd(now) - WIN - 3000), X, Y);
+  const gap = id === 'cTemp' ? 90000 : 8000;   // coolant is read every 10–30 s: join those points
+  if (GHOST && GHOST[id]) strokeRuns(g, tracePath(g, GHOST[id], X, Y, gap), 'rgba(195,202,211,0.22)', 1.4);
+  const runs = tracePath(g, pts.filter(p => p[0] >= vEnd(now) - WIN - gap), X, Y, gap);
   g.fillStyle = zoneGrad(g, Y, 0, H, Z); g.fillRect(0, 0, 5, H);                                 // zone strip
   fillRuns(g, runs, zoneGrad(g, Y, 0, H, Z, '2A'), H); strokeRuns(g, runs, zoneGrad(g, Y, 0, H, Z), 2.2);
   extra && extra(g, W, H);
