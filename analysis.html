@@ -241,7 +241,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R44, 6 Dec 2026">R44</span>
+  <span class="rel" id="rel" title="Release R45, 6 Dec 2026">R45</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -358,7 +358,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R44</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R45</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -1851,7 +1851,7 @@ function drawLine(id, pts, now, Z, max, ref, extra, min = 0) {
   if (L && now - L[0] < 8000) dot(g, Math.min(GW, X(L[0])), Y(L[1]), zoneIn(L[1], Z));
   overlay(g, X, GW, H, id);
 }
-function playhead(g, x, H) { if (vEnd(performance.now()) === performance.now()) return; g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(Math.round(x) - 0.5, 0, 1, H); }
+function playhead(g, x, H) { const t = performance.now(); if (vEnd(t) === t) return; g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(Math.round(x) - 0.5, 0, 1, H); }
 const niceMax = (v, step) => Math.max(step, Math.ceil(v / step) * step);
 
 /* ---------- readouts, side panels, tiles, status bar ---------- */
@@ -2110,6 +2110,7 @@ $('msgBanner').onclick = () => showMsg('');
 buildTiles();
 listDrives();
 requestAnimationFrame(frame);
+const LIVE = { busy: false, seen: new Set() };
 
 /* =====================================================================
    Analysis workspace
@@ -2881,6 +2882,18 @@ function renderTrends(live) {
   });
 }
 
+/* The drive being recorded right now, on any car this account can see: the one whose last batch arrived in the last
+   2 minutes (from the phone or the tablet). The page opens on that car, and switches to it when a new recording starts. */
+async function liveDrive() {
+  if (STORE.kind !== 'server') return null;
+  try {
+    const since = new Date(Date.now() - 120000).toISOString();
+    const b = sbErr(await SB.from('batches').select('drive_id').gte('received_at', since).order('received_at', { ascending: false }).limit(1));
+    if (!b.length) return null;
+    const d = sbErr(await SB.from('drives').select('id, car_id, ended_at').eq('id', b[0].drive_id).limit(1));
+    return d.length && !d[0].ended_at ? { id: d[0].id, carId: d[0].car_id } : null;
+  } catch { return null; }
+}
 /* The car: name, engine profile, photo. */
 async function renderCar() {
   $('carSel').innerHTML = CARS.map(c => `<option value="${c.id}">${((c.fleet ? c.fleet + ' · ' : '') + c.name).replace(/</g, '&lt;')}</option>`).join('');
@@ -2889,12 +2902,12 @@ async function renderCar() {
   $('carImg').src = CAR && CAR.photo ? CAR.photo : '';
   if (CAR) { $('aProf').value = CAR.profile; $('carInfo').textContent = PROFILES[CAR.profile] ? PROFILES[CAR.profile].note : ''; }
 }
-async function useCar(id) {
+async function useCar(id, driveId, remember = true) {
   CAR = CARS.find(c => c.id === id); if (!CAR) return;
-  try { localStorage.setItem('deskCar-' + STORE.kind, id); } catch {}
+  if (remember) try { localStorage.setItem('deskCar-' + STORE.kind, id); } catch {}
   setProfile(CAR.profile, true); await renderCar(); RP.driveId = null; await renderDrives();
-  const latest = [...DRIVES].reverse().find(d => !d.archived);
-  if (latest) openDrive(latest.id);
+  const latest = DRIVES.find(d => d.id === driveId) || [...DRIVES].reverse().find(d => !d.archived);
+  if (latest) await openDrive(latest.id);
   else clearDrive('No drives for this car yet: Add drive…');
 }
 /* A car with no drives: empty every section, as when the page first opens. */
@@ -2938,8 +2951,10 @@ async function startDeskNow() {
   try {
     CARS = await STORE.cars();
     if (!CARS.length) { const f = FLEETS[0]; const c = await STORE.saveCar({ name: 'Audi A4 Cabriolet 2008', profile: 'a4bfb', photo: null, fleet_id: f ? f.fleet_id : null }); c.fleet = f ? f.name : null; CARS = [c]; }
-    let id = null; try { id = localStorage.getItem('deskCar-' + STORE.kind); } catch {}
-    await useCar(CARS.some(c => c.id === id) ? id : CARS[0].id);
+    const lv = await liveDrive();
+    if (lv && CARS.some(c => c.id === lv.carId)) { LIVE.seen.add(lv.id); await useCar(lv.carId, lv.id, false); }
+    else { let id = null; try { id = localStorage.getItem('deskCar-' + STORE.kind); } catch {}
+      await useCar(CARS.some(c => c.id === id) ? id : CARS[0].id); }
     offerCopy();
   } catch (e) { console.error(e); deskMsg((STORE.kind === 'server' ? 'Couldn’t reach the server: ' : 'This browser won’t let the page keep drives: ') + (e.message || e), true); }
 }
@@ -3019,11 +3034,17 @@ $('copyGo').onclick = async () => {
 
 /* Live: every 10 s, refresh the car's drive list, and grow the open drive if it is still streaming from a phone.
    The view stays where it is; if it was showing the end of the drive (or following), it moves on with the new data. */
-const LIVE = { busy: false };
 setInterval(async () => {
   if (LIVE.busy || STORE.kind !== 'server' || !CAR || document.hidden) return;
   LIVE.busy = true;
   try {
+    // a recording that started since: switch to it (once; after that the user's own choice stands), unless a replay is playing
+    const lv = await liveDrive();
+    if (lv && !LIVE.seen.has(lv.id) && lv.id !== RP.driveId && !RP.playing) {
+      LIVE.seen.add(lv.id);
+      if (!CARS.some(c => c.id === lv.carId)) CARS = await STORE.cars();
+      if (CARS.some(c => c.id === lv.carId)) { await useCar(lv.carId, lv.id, false); deskMsg('Switched to the drive being recorded now.'); setTimeout(() => deskMsg(''), 4000); }
+    } else if (lv) LIVE.seen.add(lv.id);
     const fresh = await STORE.drives(CAR.id);
     const key = ds => ds.map(d => d.id + (d.ended || '') + (d.archived ? 'a' : '')).sort().join();
     if (key(fresh) !== key(DRIVES)) await renderDrives();
