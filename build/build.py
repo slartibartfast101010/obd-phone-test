@@ -5,7 +5,7 @@ The earlier build scripts were lost, so the pages themselves are now the source:
 modules in this folder to the pages at the previous release (git tag or commit given as --from) and writes the new
 pages over index.html and analysis.html. Every patch checks that the text it replaces occurs exactly once.
 
-  python3 build/build.py --from e107453 --release R48 --date "10 Dec 2026"   (R45 pages + all patches)
+  python3 build/build.py --from e107453 --release R49 --date "10 Dec 2026"   (R45 pages + all patches)
 """
 import argparse, re, subprocess, sys, os
 sys.path.insert(0, os.path.dirname(__file__))

@@ -38,6 +38,9 @@ input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(31,111,235,0
 .go:disabled { opacity: .6; cursor: default; }
 .msg { min-height: 20px; margin-top: 14px; font-size: 13.5px; line-height: 1.45; color: var(--amber); }
 .msg.ok { color: var(--green); }
+#who { margin-bottom: 18px; } #who p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; } #who b { color: var(--text, #E6EAEE); }
+#who .alt { width: 100%; margin-top: 10px; padding: 11px 14px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+#who .alt:hover { background: rgba(255,255,255,.05); }
 .note { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--t4); font-size: 12.5px; line-height: 1.5; }
 .note a { color: var(--t2); }
 .hidden { display: none !important; }
@@ -59,12 +62,13 @@ input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(31,111,235,0
         fill="none" stroke="url(#z)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     </svg>
   </div>
-  <div class="foot">Prototype · © 2026 Two Farms Liquid Technology Collaboration · R45</div>
+  <div class="foot">Prototype · © 2026 Two Farms Liquid Technology Collaboration · R49</div>
 </section>
 
 <section class="form">
   <div class="card">
-    <div class="tabs"><button id="tIn" class="on">Sign in</button><button id="tNew">Create account</button></div>
+    <div id="who" class="hidden"><h2>You’re signed in</h2><p>This browser is signed in as <b id="whoEmail"></b>.</p><button class="go" id="whoGo" type="button">Continue as this account</button><button class="alt" id="whoOut" type="button">Sign out and use another account</button></div>
+      <div id="formPart"><div class="tabs"><button id="tIn" class="on">Sign in</button><button id="tNew">Create account</button></div>
     <h2 id="title">Welcome back</h2>
     <p class="sub" id="lead">Sign in to see your cars and drives.</p>
     <form id="f" autocomplete="on">
@@ -75,7 +79,8 @@ input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(31,111,235,0
       <div id="pass2Wrap" class="hidden"><label for="pass2">Password again</label><input id="pass2" type="password" autocomplete="new-password" minlength="8"></div>
       <button class="go" id="go" type="submit">Sign in</button>
     </form>
-    <div class="msg" id="msg"></div>
+    </div>
+      <div class="msg" id="msg"></div>
     <div class="note" id="note">Forgotten your password? Ask a Twofarms administrator to reset it for now.<br>New team members: create an account, then ask an administrator to add you to the Twofarms fleet so you can see its cars.</div>
   </div>
 </section>
@@ -126,7 +131,19 @@ $('f').onsubmit = async e => {
   msg.className = 'msg ok'; msg.textContent = mode === 'in' ? 'Signed in.' : 'Account created.';
   setTimeout(go, 400);
 };
-SB.auth.getSession().then(({ data }) => { if (data.session) go(); });   // already signed in
+// already signed in: offer to carry on or to switch accounts (the other pages send you here only when no one is signed in)
+function showWho(session) {
+  const on = !!session; $('who').classList.toggle('hidden', !on); $('formPart').classList.toggle('hidden', on);
+  if (on) $('whoEmail').textContent = session.user.email || 'another account';
+}
+SB.auth.getSession().then(({ data }) => showWho(data.session));
+$('whoGo').onclick = go;
+$('whoOut').onclick = async () => {
+  $('whoOut').disabled = true;
+  try { await SB.auth.signOut(); } catch {}
+  try { for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); } catch {}   // in case the server was unreachable
+  $('whoOut').disabled = false; showWho(null); setMode('in'); $('msg').className = 'msg ok'; $('msg').textContent = 'Signed out. Sign in with the other account.'; $('email').value = ''; $('pass').value = ''; $('email').focus();
+};
 if (location.hash === '#new') setMode('new');
 </script>
 </body>
