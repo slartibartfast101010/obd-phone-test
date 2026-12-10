@@ -70,6 +70,20 @@ button.danger { border-color: #6B2A2A; color: #FFB3B3; }
 .side.mini .ref { font-size: 10px; line-height: 1.2; }
 .side.mini .ref br { display: none; } .side.mini .ref span + br + span::before { content: ' · '; }
 .side.xch.off { display: none; }
+#carSpec { margin-top: 8px; font-size: 12px; line-height: 1.45; }
+#carSpec .conf { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 11px; font-weight: 600; margin-left: 4px; }
+#carSpec .conf.high { background: rgba(80,200,120,.18); color: var(--good); } #carSpec .conf.medium { background: rgba(255,200,80,.18); color: var(--warning); } #carSpec .conf.low { background: rgba(255,110,90,.2); color: var(--critical); }
+#carSpec details { margin-top: 6px; } #carSpec summary { cursor: pointer; color: var(--text-2, #C3CAD3); }
+#carSpec ul { margin: 4px 0 0 16px; padding: 0; } #carSpec li { margin: 2px 0; }
+#carSpec .btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+#carSpec .note { color: var(--warning); margin-top: 4px; }
+#specEdit { display: grid; grid-template-columns: 1fr 90px; gap: 4px 8px; margin-top: 8px; align-items: center; }
+#specEdit input, #specEdit select { width: 100%; box-sizing: border-box; background: #12161B; color: inherit; border: 1px solid #2A3139; border-radius: 4px; padding: 2px 4px; font: inherit; }
+#carReview { margin: 8px 0 4px; font-size: 12px; } #carReview h4 { margin: 0 0 4px; }
+#carReview .rv { display: flex; flex-direction: column; padding: 4px 6px; border-radius: 4px; cursor: pointer; align-items: baseline; }
+#carReview .rv:hover { background: rgba(255,255,255,.05); } #carReview .rv.sel { background: rgba(255,255,255,.08); }
+#carReview .rv b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #carReview .rv span { color: var(--text-4, #8A949F); }
+
 
 /* ---- tiles ---- */
 #tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; flex: none; }
@@ -241,7 +255,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R45, 6 Dec 2026">R45</span>
+  <span class="rel" id="rel" title="Release R46, 10 Dec 2026">R46</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -358,7 +372,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R45</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R46</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -368,8 +382,10 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
         <div class="row"><select id="carSel" aria-label="Car"></select><button id="carNew" class="sm" title="Add another car">+ Car</button></div>
         <div style="margin-top:6px;font-weight:600" id="aProfName"></div><select id="aProf" hidden></select>
         <div id="carInfo" class="hint" style="margin-top:6px"></div>
+        <div id="carSpec"></div>
       </div>
     </div>
+    <div id="carReview" class="hidden"></div>
     <div class="dhead"><h4>Drives <span id="driveCount" class="hint" style="text-transform:none;letter-spacing:0"></span></h4><span class="grow"></span>
       <button id="dPrev" class="sm" title="Previous drive">‹</button><button id="dNext" class="sm" title="Next drive">›</button>
       <button id="dArch" class="sm" title="Archive or restore the highlighted drive">Archive</button></div>
@@ -1610,7 +1626,30 @@ function profileFromSpec(e) {
     note: [e.engine, e.engine_code ? 'engine code ' + e.engine_code : '', e.power_kw ? e.power_kw + ' kW' + (e.power_rpm ? ' at ' + nf(e.power_rpm) + ' rpm' : '') : '', e.torque_nm ? e.torque_nm + ' Nm' : '', e.transmission].filter(Boolean).join(', ') + '. ' + (e.basis || '') + (e.confidence && e.confidence !== 'high' ? ' (' + e.confidence + ' confidence' + (e.alternatives ? '; could also be: ' + e.alternatives : '') + ')' : ''),
   };
   if (p.zones.high <= p.zones.low) p.zones.high = r100((p.zones.low + p.zones.warn) / 2);
+  // version-2 spec: limits for oil, intake air and boost, the engine's weak points, maker readings and fault-code meanings
+  const num = v => (v === null || v === undefined || v === '' || !isFinite(+v)) ? null : +v;
+  p.aspiration = e.aspiration || null; p.lugRpm = num(e.lug_rpm); p.intakeHot = num(e.intake_hot_c);
+  p.oil = num(e.oil_hot_c) ? { hot: num(e.oil_hot_c), tooHot: num(e.oil_too_hot_c) || num(e.oil_hot_c) + 10 } : null;
+  p.boostMax = num(e.boost_max_kpa); p.boostMinFull = num(e.boost_min_full_load_kpa);
+  p.weak = Array.isArray(e.weak_points) ? e.weak_points : []; p.dtc = e.dtc_meanings && typeof e.dtc_meanings === 'object' ? e.dtc_meanings : {};
+  p.maker = makerReadings(e.maker_readings); p.spec = e;
   return p;
+}
+/* Maker-specific readings from the spec: only a mode 21/22 request in hex, a 3-digit CAN header and a formula of A-D,
+   numbers and arithmetic are accepted, so nothing else can run. f(bytes) gives the value, or null when out of range. */
+function makerReadings(list) {
+  return (Array.isArray(list) ? list : []).filter(m => m && /^2[12][0-9A-F]{2,4}$/.test(m.request || '') && /^[A-D0-9+\-*/(). ]+$/.test(m.formula || '') && (!m.ecu || /^[0-9A-F]{3}$/.test(m.ecu)))
+    .map(m => {
+      let fn = null; try { fn = new Function('A', 'B', 'C', 'D', '"use strict"; return (' + m.formula + ');'); } catch {}
+      const lo = +m.min, hi = +m.max;
+      return { ...m, k: 'mk_' + m.key, reply: (parseInt(m.request.slice(0, 2), 16) + 0x40).toString(16).toUpperCase() + m.request.slice(2),
+        f: b => { if (!fn) return null; const v = fn(b[0] ?? 0, b[1] ?? 0, b[2] ?? 0, b[3] ?? 0); return Number.isFinite(v) && v >= lo && v <= hi ? v : null; } };
+    });
+}
+/* The data bytes of a maker reading's reply (after the echoed request), from a reply line or a CAN multi-frame reply. */
+function makerBytes(m, lines) {
+  for (const f of Elm.frames(lines)) { const i = f.indexOf(m.reply); if (i < 0) continue; const h = f.slice(i + m.reply.length), b = []; for (let j = 0; j + 2 <= h.length; j += 2) b.push(parseInt(h.slice(j, j + 2), 16)); if (b.length) return b; }
+  return null;
 }
 function registerCarProfile(car) {
   const e = car && car.details && car.details.engine; if (!e) return false;
@@ -1645,7 +1684,8 @@ function fuelLph(v = S.values) {
 /* Extra channels, each a compact graph shown only when the car reports it: boost (manifold minus barometric pressure),
    fuel rail pressure, exhaust/catalyst temperature (the hottest sensor) and lambda. */
 const XCH = [
-  { id: 'Boost', key: 'boost', unit: 'kPa', Z: { low: 20, high: 90, warn: 160 }, max: () => 200, min: 0, dp: 0, ref: v => 'Max ' + v },
+  { id: 'Boost', key: 'boost', unit: 'kPa', Z: () => P.boostMax ? { low: 20, high: Math.round(P.boostMax * 0.5), warn: Math.round(P.boostMax * 1.12) } : { low: 20, high: 90, warn: 160 },
+    max: () => P.boostMax ? Math.max(100, Math.ceil(P.boostMax * 1.3 / 20) * 20) : 200, hide: () => P.aspiration === 'natural', min: 0, dp: 0, ref: v => 'Max ' + v },
   { id: 'Rail', key: 'railbar', unit: 'bar', Z: { low: 300, high: 1200, warn: 1700 }, max: () => 2000, min: 0, dp: 0, ref: v => 'Max ' + v },
   { id: 'Cat', key: 'cat', unit: '°C', Z: { low: 200, high: 500, warn: 650 }, max: () => 800, min: 0, dp: 0, ref: v => 'Max ' + v, note: 'regeneration above 550 °C' },
   { id: 'Lam', key: 'lambda', unit: 'λ', Z: { low: -1, high: 98, warn: 99 }, max: () => P.fuel === 'diesel' ? 2.05 : 1.3, min: () => P.fuel === 'diesel' ? 0.9 : 0.7, dp: 2, ref: v => 'Min ' + v, lo: true },
@@ -1653,11 +1693,12 @@ const XCH = [
 function drawExtra(now) {
   for (const x of XCH) {
     const pts = SRC ? (SRC['c' + x.id] || []) : (S.hist[x.key] || []), panel = $('p' + x.id); if (!panel) continue;
-    const off = !pts.length; if (panel.classList.contains('off') !== off) panel.classList.toggle('off', off);
+    const off = !pts.length || !!(x.hide && x.hide()); if (panel.classList.contains('off') !== off) panel.classList.toggle('off', off);
     if (off) continue;
-    drawLine('c' + x.id, pts, now, x.Z, x.max(), null, null, typeof x.min === 'function' ? x.min() : x.min);
+    const Z = typeof x.Z === 'function' ? x.Z() : x.Z;
+    drawLine('c' + x.id, pts, now, Z, x.max(), null, null, typeof x.min === 'function' ? x.min() : x.min);
     const V = VIEW ? VIEW.values : S.values, v = V[x.key];
-    $('v' + x.id).textContent = v != null ? (+v).toFixed(x.dp) : '—'; $('v' + x.id + 'Box').style.color = v != null ? zoneIn(v, x.Z) : C.text;
+    $('v' + x.id).textContent = v != null ? (+v).toFixed(x.dp) : '—'; $('v' + x.id + 'Box').style.color = v != null ? zoneIn(v, Z) : C.text;
     const ext = x.lo ? Math.min(...pts.map(p => p[1])) : Math.max(...pts.map(p => p[1]));
     $('r' + x.id + '1').textContent = x.ref((+ext).toFixed(x.dp)); $('r' + x.id + '2').textContent = x.note || '';
   }
@@ -1846,7 +1887,7 @@ function drawLine(id, pts, now, Z, max, ref, extra, min = 0) {
   fillRuns(g, runs, zoneGrad(g, Y, 0, H, Z, '2A'), H); strokeRuns(g, runs, zoneGrad(g, Y, 0, H, Z), 2.2);
   extra && extra(g, W, H);
   playhead(g, X(now), H);
-  const live = { cSpd: S.hist.speed, cPow: D.hist.power, cEco: D.hist.econ, cTemp: S.hist.coolant, cBoost: S.hist.boost, cRail: S.hist.railbar, cCat: S.hist.cat, cLam: S.hist.lambda }[id];
+  const live = { cSpd: S.hist.speed, cPow: D.hist.power, cEco: D.hist.econ, cTemp: S.hist.coolant, cBoost: S.hist.boost, cRail: S.hist.railbar, cCat: S.hist.cat, cLam: S.hist.lambda }[id] ?? (XCH.find(x => x.dyn && 'c' + x.id === id) ? S.hist[XCH.find(x => 'c' + x.id === id).key] : null);
   const L = last(SRC ? (live || []) : pts);
   if (L && now - L[0] < 8000) dot(g, Math.min(GW, X(L[0])), Y(L[1]), zoneIn(L[1], Z));
   overlay(g, X, GW, H, id);
@@ -2165,6 +2206,10 @@ function fromRaw(rows) {
       for (const [k, v] of out) if (Number.isFinite(v)) ev.push({ t, k, v });
       dec = out.length ? 'SSM: ' + out.map(([k, v]) => k + ' ' + (+v.toFixed(1))).join(', ') : '';
     }
+    else if (/^2[12][0-9A-F]{2,4}$/.test(c) && P.maker && P.maker.length) {   // a maker-specific reading from the car's spec
+      const m = P.maker.find(x => x.request === c), b = m ? makerBytes(m, (resp || '').split('|').map(l => l.replace(/\s/g, '').toUpperCase())) : null, v = b ? m.f(b) : null;
+      if (v != null) { ev.push({ t, k: m.k, v }); dec = m.name + ' ' + (+v.toFixed(2)) + (m.unit ? ' ' + m.unit : ''); }
+    }
     else if (c === 'ATRV') { const m = (resp || '').match(/(\d+(\.\d+)?)\s*V/i); if (m) { ev.push({ t, k: 'battery', v: +m[1] }); dec = 'Battery ' + m[1] + ' V'; } }
     else if (c.startsWith('01') && c.length >= 4 && PIDS[c.slice(2, 4)]) {
       const pid = c.slice(2, 4), def = PIDS[pid];
@@ -2468,6 +2513,18 @@ function findAlerts() {
   add(episodes(H.rpm || [], p => p[1] >= P.zones.warn), C.red, 'Revs in the red zone', e => 'up to ' + fmt0(maxOf(e)) + ' rpm' + dur(e));
   add(episodes(H.coolant || [], p => p[1] >= P.cool.tooHot), C.red, 'Coolant too hot', e => 'up to ' + fmt0(maxOf(e)) + ' °C' + dur(e));
   add(episodes(H.coolant || [], p => p[1] >= P.cool.hot && p[1] < P.cool.tooHot, 10), C.yellow, 'Coolant hot', e => 'up to ' + fmt0(maxOf(e)) + ' °C' + dur(e));
+  // oil temperature (standard reading, or a maker reading with 'oil' in its key) against this engine's limits
+  { const oil = H.oil && H.oil.length ? H.oil : (P.maker || []).filter(m => /oil/.test(m.key) && /temp/.test(m.key)).map(m => H[m.k]).find(a => a && a.length) || [];
+    const O = P.oil || { hot: 125, tooHot: 140 };
+    add(episodes(oil, p => p[1] >= O.tooHot, 30), C.red, 'Oil too hot', e => 'up to ' + fmt0(maxOf(e)) + ' °C' + dur(e));
+    add(episodes(oil, p => p[1] >= O.hot && p[1] < O.tooHot, 30), C.yellow, 'Oil hot', e => 'up to ' + fmt0(maxOf(e)) + ' °C' + dur(e)); }
+  // maker readings with limits in the spec
+  for (const m of P.maker || []) {
+    if (/oil/.test(m.key) && /temp/.test(m.key) && !(H.oil && H.oil.length)) continue;   // already covered above
+    const pts = H[m.k] || [], u = m.unit ? ' ' + m.unit : '', hot = m.hot != null ? +m.hot : null, too = m.too_hot != null ? +m.too_hot : null;
+    if (too != null) add(episodes(pts, p => p[1] >= too, 30), C.red, m.name + ' too high', e => 'up to ' + (+maxOf(e).toFixed(1)) + u + dur(e));
+    if (hot != null) add(episodes(pts, p => p[1] >= hot && (too == null || p[1] < too), 30), C.yellow, m.name + ' high', e => 'up to ' + (+maxOf(e).toFixed(1)) + u + dur(e));
+  }
   const running = s => { const r = (H.rpm || []).filter(p => Math.abs(sec(p) - s) < 5); return r.length && r.every(p => p[1] > 600); };
   add(episodes((H.battery || []).filter(p => running(sec(p))), p => p[1] < 13.0, 30), C.yellow, 'Battery not charging', e => 'down to ' + minOf(e).toFixed(1) + ' V with the engine running' + dur(e), 10);
   if (H.stft) {
@@ -2478,19 +2535,22 @@ function findAlerts() {
   /* ---- driving and engine-care rules (built for the diesel utes, most apply to any car) ---- */
   const at = (pts, t, maxAge = 12000) => { let lo = 0, hi = pts.length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (pts[m][0] <= t) { r = pts[m]; lo = m + 1; } else hi = m - 1; } return r && t - r[0] <= maxAge ? r[1] : null; };
   const rpm = H.rpm || [], spd = H.speed || [], load = H.load || [], map = H.map || [], iat = H.iat || [], cool = H.coolant || [];
-  const diesel = P.fuel === 'diesel', turbo = map.some(p => p[1] > 135);
+  const diesel = P.fuel === 'diesel', turbo = P.aspiration ? P.aspiration !== 'natural' : map.some(p => p[1] > 135);
+  const baroK = (H.baro && H.baro.length) ? H.baro[H.baro.length >> 1][1] : 101, boostMin = P.boostMinFull != null ? P.boostMinFull : 40;
   const avg = e => e.pts.reduce((x, p) => x + p[1], 0) / e.pts.length;
   // 1 lugging: heavy load at low revs strains the drivetrain and (on a diesel) makes soot
-  const lugRpm = diesel ? 1400 : 1600;
+  const lugRpm = P.lugRpm || (diesel ? 1400 : 1600);
   add(episodes(rpm, p => p[1] > 500 && p[1] < lugRpm && (at(load, p[0]) ?? 0) >= 85 && (at(spd, p[0], 3000) ?? 0) > 5, 3), C.yellow, 'Lugging the engine',
     e => 'full load below ' + fmt0(lugRpm) + ' rpm' + dur(e) + ': change down a gear', 4);
   // 2 boost too low at full load: a split intercooler hose, leaking clamp or a lazy turbo
-  if (turbo) add(episodes(rpm, p => p[1] >= 2200 && (at(load, p[0]) ?? 0) >= 90 && (at(map, p[0]) ?? 999) < 140, 4), C.yellow, 'Low boost at full load',
-    e => 'under 140 kPa at full throttle' + dur(e) + ': check for a boost leak', 3);
+  if (turbo) add(episodes(rpm, p => p[1] >= 2200 && (at(load, p[0]) ?? 0) >= 90 && (at(map, p[0]) ?? 999) < baroK + boostMin, 4), C.yellow, 'Low boost at full load',
+    e => 'boost under ' + fmt0(boostMin) + ' kPa at full throttle' + (P.boostMinFull != null ? ' (this engine should make more)' : '') + dur(e) + ': check for a boost leak', 3);
   // 3 over-boost
-  // (no over-boost rule: the standard boost reading stops at 255 kPa, below where over-boost starts on most diesels)
+  // only when this engine's factory boost is known and over-boost would still be inside the standard reading (it stops at 255 kPa)
+  if (turbo && P.boostMax && baroK + P.boostMax * 1.15 < 250) add(episodes(map, p => p[1] - baroK > P.boostMax * 1.15, 10), C.red, 'Over-boost',
+    e => 'up to ' + fmt0(maxOf(e) - baroK) + ' kPa boost, factory peak about ' + fmt0(P.boostMax) + dur(e) + ': wastegate or boost control');
   // 4 hot intake air under load: heat soak, the intercooler isn't keeping up; costs power
-  add(episodes(iat, p => p[1] >= 60 && (at(load, p[0]) ?? 0) >= 70, 20), C.yellow, 'Hot intake air under load', e => 'up to ' + fmt0(maxOf(e)) + ' °C' + dur(e));
+  add(episodes(iat, p => p[1] >= (P.intakeHot || 60) && (at(load, p[0]) ?? 0) >= 70, 20), C.yellow, 'Hot intake air under load', e => 'up to ' + fmt0(maxOf(e)) + ' °C' + dur(e));
   // 5 working hard before warm-up
   add(episodes(rpm, p => (at(cool, p[0], 20000) ?? 99) < 60 && (p[1] >= 3000 || (at(load, p[0]) ?? 0) >= 80), 3), C.yellow, 'Worked hard while cold',
     e => 'coolant under 60 °C, up to ' + fmt0(maxOf(e)) + ' rpm' + dur(e), 2);
@@ -2558,7 +2618,7 @@ function findAlerts() {
     const kind = { '03': 'stored', '07': 'pending', '0A': 'permanent' }[m];
     for (const c of codes) {
       if (seenCodes.has(kind + c)) continue; seenCodes.add(kind + c);
-      out.push({ a: r.s, b: r.s, c: kind === 'pending' ? C.yellow : C.red, title: 'Fault code ' + c + ' (' + kind + ')', detail: (DTC_TEXT[c] || 'not in our code list') + ', read when connecting · <a href="https://www.google.com/search?q=' + c + '+fault+code" target="_blank" rel="noopener" style="color:var(--series-1)">look up</a>' });
+      out.push({ a: r.s, b: r.s, c: kind === 'pending' ? C.yellow : C.red, title: 'Fault code ' + c + ' (' + kind + ')', detail: (DTC_TEXT[c] || (P.dtc && P.dtc[c] ? P.dtc[c] + ' (maker code)' : 'not in our code list')) + ', read when connecting · <a href="https://www.google.com/search?q=' + c + '+fault+code" target="_blank" rel="noopener" style="color:var(--series-1)">look up</a>' });
     }
   }
   const mil = (H.distmil || []).find(p => p[1] > 0);
@@ -2597,6 +2657,7 @@ function loadDrive({ ev, rec }, name, kind) {
   WIN = (RP.dur + 2) * 1000; vEnd = () => abs(RP.dur); rpReset(); RP.cum = []; RP.collect = true; rpAdvance(RP.dur); RP.collect = false; RP.thrMin = D.thrMin;
   RP.H = Object.fromEntries(Object.entries(S.hist).map(([k, v]) => [k, v.slice()]));
   RP.FULL = { rpm: (S.hist.rpm || []).slice(), cSpd: (S.hist.speed || []).slice(), cPow: D.hist.power.slice(), cEco: D.hist.econ.slice(), cTemp: (S.hist.coolant || []).slice(), cBoost: (S.hist.boost || []).slice(), cRail: (S.hist.railbar || []).slice(), cCat: (S.hist.cat || []).slice(), cLam: (S.hist.lambda || []).slice(), shifts: D.gear.shifts.slice() };
+  for (const x of XCH) if (x.dyn) RP.FULL['c' + x.id] = (S.hist[x.key] || []).slice();
   RP.alerts = findAlerts(); RP.selAlert = null; renderAlerts();
   applyView();
   const lastRunning = [...ev].reverse().find(e => e.k === 'rpm' && e.v > 0);
@@ -2901,11 +2962,12 @@ async function renderCar() {
   $('carImg').classList.toggle('hidden', !CAR || !CAR.photo); $('carPh').classList.toggle('hidden', !!(CAR && CAR.photo));
   $('carImg').src = CAR && CAR.photo ? CAR.photo : '';
   if (CAR) { $('aProf').value = CAR.profile; $('carInfo').textContent = PROFILES[CAR.profile] ? PROFILES[CAR.profile].note : ''; }
+  renderSpec(); renderReview();
 }
 async function useCar(id, driveId, remember = true) {
   CAR = CARS.find(c => c.id === id); if (!CAR) return;
   if (remember) try { localStorage.setItem('deskCar-' + STORE.kind, id); } catch {}
-  setProfile(CAR.profile, true); await renderCar(); RP.driveId = null; await renderDrives();
+  setProfile(CAR.profile, true); syncXch(); await renderCar(); RP.driveId = null; await renderDrives();
   const latest = DRIVES.find(d => d.id === driveId) || [...DRIVES].reverse().find(d => !d.archived);
   if (latest) await openDrive(latest.id);
   else clearDrive('No drives for this car yet: Add drive…');
@@ -2940,6 +3002,157 @@ $('photoFile').onchange = e => {
   img.src = URL.createObjectURL(f);
 };
 $('drop').querySelector('h2').textContent = 'Add a drive';
+/* =====================================================================
+   The car's spec (version 2, looked up on the server: VIN, engine computer ID, readings offered, web search).
+   Gauges, extra panels and alert limits come from it; the team can correct it, and new cars are listed to check.
+   ===================================================================== */
+const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const SPEC = { busy: null, tried: new Set(), editing: false };
+const specOf = c => (c && c.details && c.details.engine) || null;
+const specV2 = e => !!(e && (e.spec_version >= 2 || e.edited));
+/* Extra panels for this car: oil temperature, and each maker reading. Rebuilt whenever the profile changes. */
+function syncXch() {
+  for (let i = XCH.length - 1; i >= 0; i--) if (XCH[i].dyn) { const el = $('p' + XCH[i].id); if (el) el.remove(); XCH.splice(i, 1); }
+  const defs = [{ id: 'Oil', key: 'oil', name: 'Oil temperature', unit: '°C', Z: P.oil ? { low: 70, high: P.oil.hot, warn: P.oil.tooHot } : { low: 70, high: 125, warn: 140 }, dp: 0,
+    max: () => Math.max(140, (P.oil ? P.oil.tooHot : 140) + 10), min: 20, note: P.oil ? 'hot from ' + P.oil.hot + ' °C' : '' }];
+  (P.maker || []).forEach((m, i) => {
+    const series = () => (SRC ? SRC['cM' + i] : S.hist[m.k]) || [];
+    const hot = m.hot != null ? +m.hot : null, too = m.too_hot != null ? +m.too_hot : null;
+    defs.push({ id: 'M' + i, key: m.k, name: m.name, unit: m.unit || '', dp: Math.max(Math.abs(+m.min), Math.abs(+m.max)) >= 100 ? 0 : 1, note: m.why || '',
+      Z: hot != null ? { low: -1e9, high: hot, warn: too != null ? too : hot * 1.1 } : { low: -1e9, high: 1e15, warn: 1e15 },
+      max: () => { const a = series(); if (!a.length) return +m.max; let hi = -Infinity, lo = Infinity; for (const p of a) { if (p[1] > hi) hi = p[1]; if (p[1] < lo) lo = p[1]; } return hi + Math.max(1, (hi - lo) * 0.15); },
+      min: () => { const a = series(); if (!a.length) return +m.min; let hi = -Infinity, lo = Infinity; for (const p of a) { if (p[1] > hi) hi = p[1]; if (p[1] < lo) lo = p[1]; } return lo >= 0 && lo < (hi - lo) ? 0 : lo - Math.max(1, (hi - lo) * 0.15); } });
+  });
+  let after = $('pLam');
+  for (const d of defs) {
+    const el = document.createElement('div'); el.className = 'panel side mini xch off'; el.id = 'p' + d.id;
+    el.innerHTML = '<div class="head"><div><div class="lbl">' + escH(d.name) + '</div><div class="num val" id="v' + d.id + 'Box"><span id="v' + d.id + '">—</span><span class="unit">' + escH(d.unit) + '</span></div></div>' +
+      '<div class="ref"><span id="r' + d.id + '1"></span><br><span id="r' + d.id + '2" style="font-weight:600"></span></div></div><div class="graph"><canvas id="c' + d.id + '"></canvas></div>';
+    after.parentNode.insertBefore(el, after.nextSibling); after = el;
+    XCH.push({ id: d.id, key: d.key, unit: d.unit, dyn: true, Z: d.Z, dp: d.dp, max: d.max, min: d.min, ref: v => 'Max ' + v, note: d.note });
+  }
+}
+/* What still needs a person: no spec yet, not sure of the engine, missing facts, a note from the lookup, maker readings that failed. */
+function reviewReasons(c) {
+  const e = specOf(c), d = (c && c.details) || {};
+  if (!specV2(e)) return [d.spec_pending && Date.now() - Date.parse(d.spec_pending) < 4 * 60000 ? 'looking up specs…' : d.spec_error ? 'spec lookup failed' : 'specs not looked up yet'];
+  if (e.reviewed && (!e.edited || Date.parse(e.reviewed.at) >= Date.parse(e.edited.at))) return [];
+  const r = [], NEEDS = { vin_photo: 'needs a VIN plate photo', engine_code: 'needs the engine code', model: 'model unknown', year: 'year unknown', fuel: 'fuel type unsure' };
+  if (e.confidence && e.confidence !== 'high' && !e.edited) r.push(e.confidence + ' confidence');
+  for (const n of e.needs || []) if (NEEDS[n]) r.push(NEEDS[n]);
+  const t = d.maker_tested || {}, bad = Object.values(t).filter(x => x && x.ok === false).length; if (bad) r.push(bad + ' maker reading' + (bad > 1 ? 's' : '') + ' failed on the car');
+  if (e.review_note) r.push('note from the lookup');
+  if (!r.length) r.push('not checked yet');
+  return r;
+}
+function renderReview() {
+  const box = $('carReview'); if (!box) return;
+  if (STORE.kind !== 'server') { box.classList.add('hidden'); return; }
+  const list = CARS.map(c => [c, reviewReasons(c)]).filter(([, r]) => r.length);
+  box.classList.toggle('hidden', !list.length); if (!list.length) return;
+  box.innerHTML = '<h4>Cars to check <span class="hint" style="text-transform:none;letter-spacing:0">' + list.length + '</span></h4>' +
+    list.map(([c, r]) => '<div class="rv' + (CAR && c.id === CAR.id ? ' sel' : '') + '" data-id="' + c.id + '"><b>' + escH(c.name) + '</b><span>' + escH(r.join(' · ')) + '</span></div>').join('');
+}
+$('carReview').addEventListener('click', e => { const r = e.target.closest('.rv'); if (r && (!CAR || r.dataset.id !== CAR.id)) useCar(r.dataset.id); });
+const SPEC_FIELDS = [
+  ['redline_rpm', 'Redline', 'rpm'], ['idle_rpm', 'Idle', 'rpm'], ['lug_rpm', 'Lugging below', 'rpm'], ['torque_rpm_low', 'Torque band from', 'rpm'], ['torque_rpm_high', 'Torque band to', 'rpm'],
+  ['power_kw', 'Power', 'kW'], ['torque_nm', 'Torque', 'Nm'], ['coolant_hot_c', 'Coolant hot', '°C'], ['coolant_too_hot_c', 'Coolant too hot', '°C'], ['oil_hot_c', 'Oil hot', '°C'], ['oil_too_hot_c', 'Oil too hot', '°C'],
+  ['intake_hot_c', 'Intake air hot (under load)', '°C'], ['boost_max_kpa', 'Factory peak boost', 'kPa'], ['boost_min_full_load_kpa', 'Least boost at full load', 'kPa'],
+];
+function renderSpec() {
+  const box = $('carSpec'); if (!box) return;
+  if (!CAR) { box.innerHTML = ''; return; }
+  if (STORE.kind !== 'server') { box.innerHTML = '<div class="hint">Sign in to have this car’s specs looked up.</div>'; return; }
+  const e = specOf(CAR), d = CAR.details || {}, why = reviewReasons(CAR);
+  if (!specV2(e)) {
+    box.innerHTML = '<div class="hint">' + escH(why[0][0].toUpperCase() + why[0].slice(1)) + (SPEC.busy === CAR.id ? ' This takes about a minute.' : '') + '</div>' +
+      (SPEC.busy === CAR.id ? '' : '<div class="btns"><button class="sm" id="specLook">Look up specs now</button></div>');
+    const b = $('specLook'); if (b) b.onclick = () => lookupNow(CAR.id, true);
+    return;
+  }
+  const tested = d.maker_tested || {};
+  const mk = makerReadings(e.maker_readings).map(m => { const t = tested[m.key]; return '<li>' + escH(m.name) + (m.unit ? ' (' + escH(m.unit) + ')' : '') + ' · ' +
+    (t ? (t.ok ? '<span style="color:var(--good)">works</span>' : '<span style="color:var(--warning)">no valid answer, not read</span>') : '<span class="hint">tested at the next connect</span>') + '</li>'; }).join('');
+  const wp = (e.weak_points || []).map(w => '<li><b>' + escH(w.title) + '</b>: ' + escH(w.detail) + '</li>').join('');
+  const nd = Object.keys(e.dtc_meanings || {}).length;
+  const src = (e.sources || []).slice(0, 8).map(u => { let h = u; try { h = new URL(u).hostname.replace(/^www\./, ''); } catch {} return '<a href="' + escH(u) + '" target="_blank" rel="noopener" style="color:var(--series-1)">' + escH(h) + '</a>'; }).join(' · ');
+  box.innerHTML =
+    '<div>Specs' + (e.confidence ? '<span class="conf ' + escH(e.confidence) + '">' + escH(e.confidence) + ' confidence</span>' : '') +
+      (e.edited ? ' <span class="hint">· edited by ' + escH(e.edited.by || 'the team') + '</span>' : '') + (e.reviewed ? ' <span class="hint">· checked by ' + escH(e.reviewed.by || 'the team') + '</span>' : '') + '</div>' +
+    (e.alternatives && e.confidence !== 'high' ? '<div class="hint">Could also be: ' + escH(e.alternatives) + '</div>' : '') +
+    (e.review_note ? '<div class="note">' + escH(e.review_note) + '</div>' : '') +
+    ((e.needs || []).includes('vin_photo') ? '<div class="note">A photo of the VIN plate (phone: ☰ → Cars → set up) would pin this car down.</div>' : '') +
+    (wp ? '<details><summary>Known weak points (' + (e.weak_points || []).length + ')</summary><ul>' + wp + '</ul></details>' : '') +
+    (mk ? '<details><summary>Maker-specific readings (' + makerReadings(e.maker_readings).length + ')</summary><ul>' + mk + '</ul></details>' : '') +
+    (nd ? '<div class="hint" style="margin-top:4px">' + nd + ' maker fault code' + (nd > 1 ? 's' : '') + ' explained</div>' : '') +
+    (src ? '<div class="hint" style="margin-top:4px">Sources: ' + src + '</div>' : '') +
+    '<div class="btns"><button class="sm" id="specEditBtn">' + (SPEC.editing ? 'Cancel' : 'Edit limits') + '</button>' +
+      (SPEC.busy === CAR.id ? '<span class="hint">Looking up…</span>' : '<button class="sm" id="specLook" title="Look the specs up again (replaces anything edited by hand)">Look up again</button>') +
+      (why.length ? '<button class="sm primary" id="specOk" title="Remove it from Cars to check">Mark checked</button>' : '') + '</div>' +
+    (SPEC.editing ? '<div id="specEdit">' + SPEC_FIELDS.map(([k, l, u]) => '<label for="se_' + k + '">' + l + ' <span class="hint">' + u + '</span></label><input id="se_' + k + '" type="number" value="' + (e[k] ?? '') + '">').join('') +
+      '<label for="se_aspiration">Aspiration</label><select id="se_aspiration">' + ['natural', 'turbo', 'supercharged'].map(a => '<option' + (e.aspiration === a ? ' selected' : '') + '>' + a + '</option>').join('') + '</select>' +
+      '<label for="se_fuel">Fuel</label><select id="se_fuel">' + ['petrol', 'diesel'].map(a => '<option' + (e.fuel === a ? ' selected' : '') + '>' + a + '</option>').join('') + '</select>' +
+      '<span></span><button class="sm primary" id="specSave">Save</button></div>' : '');
+  $('specEditBtn').onclick = () => { SPEC.editing = !SPEC.editing; renderSpec(); };
+  const lk = $('specLook'); if (lk) lk.onclick = () => { if (!e.edited || confirm('Look the specs up again? This replaces the limits edited by hand.')) lookupNow(CAR.id, true); };
+  const ok = $('specOk'); if (ok) ok.onclick = () => saveSpec(CAR.id, x => ({ ...x, reviewed: { by: USER.email, at: new Date().toISOString() } }));
+  const sv = $('specSave'); if (sv) sv.onclick = () => {
+    const ch = {}; for (const [k] of SPEC_FIELDS) { const v = $('se_' + k).value; ch[k] = v === '' ? null : +v; }
+    ch.aspiration = $('se_aspiration').value; ch.fuel = $('se_fuel').value;
+    SPEC.editing = false;
+    saveSpec(CAR.id, x => ({ ...x, ...ch, edited: { by: USER.email, at: new Date().toISOString() } }));
+  };
+}
+/* Change the spec on the server, merged into the car's latest details (the phone may have written meanwhile). */
+async function saveSpec(carId, change) {
+  try {
+    const cur = sbErr(await SB.from('cars').select('details').eq('id', carId).single()).details || {};
+    const details = { ...cur, engine: change(cur.engine || {}) };
+    sbErr(await SB.from('cars').update({ details, profile: 'car:' + carId }).eq('id', carId));
+    await refreshCar(carId);
+  } catch (e) { deskMsg('Couldn’t save the specs: ' + (e.message || e), true); }
+}
+/* Read one car again; if it is the open one, apply its profile and redo the open drive (new panels, alerts). */
+async function refreshCar(carId) {
+  const r = await SB.from('cars').select('*, fleets(name)').eq('id', carId).single(); if (r.error) return;
+  const c = await carFromRow(r.data), i = CARS.findIndex(x => x.id === carId);
+  if (i >= 0) CARS[i] = c; else CARS.push(c);
+  if (CAR && CAR.id === carId) {
+    CAR = c; setProfile(c.profile, true); syncXch(); await renderCar();
+    if (RP.driveId && !RP.playing) { const vt = RP.vt; await openDrive(RP.driveId); rpSeek(vt); }
+  } else renderReview();
+}
+async function lookupNow(carId, force) {
+  if (SPEC.busy) return;
+  SPEC.busy = carId; SPEC.tried.add(carId); renderSpec(); renderReview();
+  try {
+    const { data, error } = await SB.functions.invoke('read-car-photo', { body: { mode: 'car', car_id: carId, force: !!force } });
+    if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch {} throw new Error(m); }
+    if (data && data.skipped === 'lookup already running') await new Promise(r => setTimeout(r, 60000));
+  } catch (e) { const c = CARS.find(x => x.id === carId); deskMsg('Couldn’t look up the specs for ' + (c ? c.name : 'the car') + ': ' + (e.message || e), true); }
+  SPEC.busy = null;
+  await refreshCar(carId); renderReview();
+}
+/* Every car this account can see that has no version-2 spec gets one, one at a time (each takes about a minute). */
+async function specQueue() {
+  if (STORE.kind !== 'server' || SPEC.busy) return;
+  const fresh = c => { const d = c.details || {}; return (d.spec_pending && Date.now() - Date.parse(d.spec_pending) < 4 * 60000) || (d.spec_error && Date.now() - Date.parse(d.spec_error) < 30 * 60000); };
+  const c = CARS.find(c => !specV2(specOf(c)) && !SPEC.tried.has(c.id) && !fresh(c));
+  if (c) { await lookupNow(c.id, false); specQueue(); }
+}
+/* New cars from the phones, and specs finished elsewhere: check the car list every 30 s. */
+setInterval(async () => {
+  if (STORE.kind !== 'server' || document.hidden || SPEC.busy) return;
+  try {
+    const rows = sbErr(await SB.from('cars').select('id, details').order('created_at'));
+    const stamp = d => JSON.stringify([d && d.engine && (d.engine.looked_up_at || ''), d && d.engine && d.engine.edited, d && d.engine && d.engine.reviewed, d && d.maker_tested, d && d.spec_pending, d && d.spec_error]);
+    const changed = rows.filter(r => { const c = CARS.find(x => x.id === r.id); return !c || stamp(c.details) !== stamp(r.details); });
+    if (rows.length !== CARS.length || changed.some(r => !CARS.find(x => x.id === r.id))) { CARS = await STORE.cars(); if (CAR) CAR = CARS.find(x => x.id === CAR.id) || CAR; await renderCar(); }
+    else for (const r of changed) await refreshCar(r.id);
+    renderReview(); specQueue();
+  } catch (e) { console.error(e); }
+}, 30000);
+
 /* Runs one at a time: two overlapping starts (page load and a sign-in event) once created the default car twice. */
 let deskRun = Promise.resolve();
 function startDesk() { deskRun = deskRun.then(startDeskNow, startDeskNow); return deskRun; }
@@ -2955,7 +3168,7 @@ async function startDeskNow() {
     if (lv && CARS.some(c => c.id === lv.carId)) { LIVE.seen.add(lv.id); await useCar(lv.carId, lv.id, false); }
     else { let id = null; try { id = localStorage.getItem('deskCar-' + STORE.kind); } catch {}
       await useCar(CARS.some(c => c.id === id) ? id : CARS[0].id); }
-    offerCopy();
+    offerCopy(); specQueue();
   } catch (e) { console.error(e); deskMsg((STORE.kind === 'server' ? 'Couldn’t reach the server: ' : 'This browser won’t let the page keep drives: ') + (e.message || e), true); }
 }
 
