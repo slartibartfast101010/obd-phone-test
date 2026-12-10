@@ -5,13 +5,14 @@ The earlier build scripts were lost, so the pages themselves are now the source:
 modules in this folder to the pages at the previous release (git tag or commit given as --from) and writes the new
 pages over index.html and analysis.html. Every patch checks that the text it replaces occurs exactly once.
 
-  python3 build/build.py --from <commit> --release R46 --date "10 Dec 2026"
+  python3 build/build.py --from e107453 --release R47 --date "10 Dec 2026"   (R45 pages + all patches)
 """
 import argparse, re, subprocess, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from patch_common import patch_common
 from patch_phone import patch_phone
 from patch_analysis import patch_analysis, patch_analysis_html
+from patch_ev import patch_ev_common, patch_ev_phone, patch_ev_analysis, patch_ev_analysis_html
 
 SCRIPT = re.compile(r'(<script[^>]*>)([\s\S]*?)(</script>)')
 
@@ -39,8 +40,8 @@ def main():
     o = a.parse_args()
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     show = lambda f: subprocess.check_output(['git', '-C', root, 'show', o.src + ':' + f]).decode('utf8')
-    phone = app_script(show('index.html'), lambda s: patch_phone(patch_common(s)))
-    analysis = app_script(patch_analysis_html(show('analysis.html')), lambda s: patch_analysis(patch_common(s)))
+    phone = app_script(show('index.html'), lambda s: patch_ev_phone(patch_phone(patch_ev_common(patch_common(s)))))
+    analysis = app_script(patch_ev_analysis_html(patch_analysis_html(show('analysis.html'))), lambda s: patch_ev_analysis(patch_analysis(patch_ev_common(patch_common(s)))))
     for name, html in [('index.html', phone), ('analysis.html', analysis)]:
         html = relabel(html, o.release, o.date)
         open(os.path.join(root, name), 'w').write(html)

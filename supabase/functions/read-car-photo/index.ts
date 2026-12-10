@@ -85,7 +85,8 @@ Then reply with one JSON object and nothing else, with these keys:
 "name": e.g. "Audi A4 · 1.8T BFB", "short": e.g. "Audi A4 1.8T",
 "make", "model", "model_year": number or null,
 "engine": plain description, e.g. "1.8 L turbo petrol, 4 cylinders", "engine_code": string or null,
-"fuel": "petrol" or "diesel", "displacement_l": number, "cylinders": number, "aspiration": "turbo", "supercharged" or "natural",
+"powertrain": "combustion", "hybrid", "plug-in hybrid" or "electric",
+"fuel": "petrol", "diesel" or "electric" (for an electric car leave every engine figure below null), "displacement_l": number, "cylinders": number, "aspiration": "turbo", "supercharged" or "natural",
 "power_kw": number, "power_rpm": number, "torque_nm": number, "torque_rpm_low": number, "torque_rpm_high": number (the flat top of the torque curve; the same as low if it peaks at one speed),
 "redline_rpm": number, "idle_rpm": number,
 "lug_rpm": the engine speed below which full load strains this engine (about where its torque comes in), number,
@@ -95,6 +96,8 @@ Then reply with one JSON object and nothing else, with these keys:
 "intake_hot_c": intake air temperature under load worth a caution (heat soak; lower for turbo engines), number,
 "boost_max_kpa": for a turbo or supercharged engine, the factory peak boost above atmospheric pressure in kPa (e.g. 1.0 bar = 100), else null,
 "boost_min_full_load_kpa": the least boost above atmospheric you'd expect at full load above the torque peak on a healthy engine, else null,
+"battery_kwh", "usable_kwh": traction battery size for an electric car or hybrid, else null, "battery_chemistry": e.g. "NMC", "LFP", or null,
+"motor_kw": total motor power for an electric car, else null, "max_ac_kw", "max_dc_kw": charging limits, else null, "range_km": rated range (WLTP if known), else null,
 "weak_points": up to 5 known problems of this engine or car that telemetry could catch early, each {"title": short, "watch": one of "coolant", "oil", "boost", "battery", "fuel_trim", "intake", "rail", "exhaust", "gearbox", "rpm", "other", "detail": one sentence on what the readings would show},
 "maker_readings": readings beyond standard OBD that this exact engine computer is known to answer and that are worth having (e.g. oil temperature, actual boost, gearbox temperature, DPF soot load, injector corrections), at most 6. Each {"key": snake_case, "name": plain name, "unit", "ecu": the CAN request header as 3 hex digits ("7E0" engine, "7E1" gearbox) or null on a non-CAN car, "request": the request as hex, mode 22 with a 2-byte identifier (e.g. "22F40C") or mode 21 with a 1-byte local identifier (e.g. "2101"), "formula": how to get the value from the data bytes after the echoed identifier, using A, B, C, D for the first four bytes and only + - * / ( ) and numbers (e.g. "(A*256+B)/10-40"), "min", "max": the range a correct reading stays in, "hot", "too_hot": caution and warning thresholds or null, "why": one short phrase}. The app tests each one on the car and drops any that doesn't answer in range, but only list readings you have good grounds for (documented for this maker and engine computer); an empty list is better than guesses,
 "dtc_meanings": the maker-specific fault codes (P1xxx, P2xxx and others not in the generic SAE list) most often seen on this car, as {"P1234": "plain meaning"}, at most 30, or {},
@@ -157,7 +160,8 @@ async function carMode(req: Request, key: string, carId: string, force: boolean)
   const facts = {
     name: car.name, vin: car.vin, make: car.make, model: car.model, model_year: car.model_year, registration_state: d.registration_state || null,
     from_photos: Object.fromEntries(["engine_code", "engine_number", "transmission_code", "build_date", "body", "fuel", "colour", "paint_code"].filter(k => d[k]).map(k => [k, d[k]])),
-    engine_computer: fp.protocol ? { calibration_or_rom_id: fp.calid || null, protocol: fp.protocol, standard_readings_offered: fp.pids || null, ignition: fp.diesel ? "compression (diesel)" : "spark (petrol)" } : null,
+    engine_computer: fp.protocol ? { calibration_or_rom_id: fp.calid || null, protocol: fp.protocol, standard_readings_offered: fp.pids || null, ignition: fp.power === "electric" ? "none reported (likely electric)" : fp.diesel ? "compression (diesel)" : "spark (petrol)", ...(fp.fuel_code != null ? { j1979_fuel_type_code: fp.fuel_code } : {}) } : null,
+    powertrain_seen: d.powertrain || fp.power || null, ...(d.ev && d.ev.reported_by_driver ? { driver_says: "electric car; gave no standard OBD data" } : {}),
     earlier_guess: d.engine ? { name: d.engine.name, engine_code: d.engine.engine_code, confidence: d.engine.confidence } : null,
     market: "Australia",
   };

@@ -79,6 +79,7 @@ button.danger { border-color: #6B2A2A; color: #FFB3B3; }
 #carSpec .note { color: var(--warning); margin-top: 4px; }
 #specEdit { display: grid; grid-template-columns: 1fr 90px; gap: 4px 8px; margin-top: 8px; align-items: center; }
 #specEdit input, #specEdit select { width: 100%; box-sizing: border-box; background: #12161B; color: inherit; border: 1px solid #2A3139; border-radius: 4px; padding: 2px 4px; font: inherit; }
+#carSpec .evb { margin: 0 0 8px; padding: 6px 8px; border-left: 3px solid var(--series-1, #4EA8FF); background: rgba(78,168,255,.08); border-radius: 3px; }
 #carReview { margin: 8px 0 4px; font-size: 12px; } #carReview h4 { margin: 0 0 4px; }
 #carReview .rv { display: flex; flex-direction: column; padding: 4px 6px; border-radius: 4px; cursor: pointer; align-items: baseline; }
 #carReview .rv:hover { background: rgba(255,255,255,.05); } #carReview .rv.sel { background: rgba(255,255,255,.08); }
@@ -255,7 +256,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R46, 10 Dec 2026">R46</span>
+  <span class="rel" id="rel" title="Release R47, 10 Dec 2026">R47</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -372,7 +373,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R46</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R47</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -1633,6 +1634,7 @@ function profileFromSpec(e) {
   p.boostMax = num(e.boost_max_kpa); p.boostMinFull = num(e.boost_min_full_load_kpa);
   p.weak = Array.isArray(e.weak_points) ? e.weak_points : []; p.dtc = e.dtc_meanings && typeof e.dtc_meanings === 'object' ? e.dtc_meanings : {};
   p.maker = makerReadings(e.maker_readings); p.spec = e;
+  p.powertrain = e.powertrain || (e.fuel === 'electric' ? 'electric' : null); if (e.fuel === 'electric') p.fuel = 'electric';
   return p;
 }
 /* Maker-specific readings from the spec: only a mode 21/22 request in hex, a 3-digit CAN header and a formula of A-D,
@@ -3035,7 +3037,8 @@ function syncXch() {
 /* What still needs a person: no spec yet, not sure of the engine, missing facts, a note from the lookup, maker readings that failed. */
 function reviewReasons(c) {
   const e = specOf(c), d = (c && c.details) || {};
-  if (!specV2(e)) return [d.spec_pending && Date.now() - Date.parse(d.spec_pending) < 4 * 60000 ? 'looking up specs…' : d.spec_error ? 'spec lookup failed' : 'specs not looked up yet'];
+  const pw = powerOf(c), tag = pw === 'electric' ? ['electric car'] : pw && pw !== 'combustion' ? [pw] : [];
+  if (!specV2(e)) return [...tag, d.spec_pending && Date.now() - Date.parse(d.spec_pending) < 4 * 60000 ? 'looking up specs…' : d.spec_error ? 'spec lookup failed' : 'specs not looked up yet'];
   if (e.reviewed && (!e.edited || Date.parse(e.reviewed.at) >= Date.parse(e.edited.at))) return [];
   const r = [], NEEDS = { vin_photo: 'needs a VIN plate photo', engine_code: 'needs the engine code', model: 'model unknown', year: 'year unknown', fuel: 'fuel type unsure' };
   if (e.confidence && e.confidence !== 'high' && !e.edited) r.push(e.confidence + ' confidence');
@@ -3043,7 +3046,7 @@ function reviewReasons(c) {
   const t = d.maker_tested || {}, bad = Object.values(t).filter(x => x && x.ok === false).length; if (bad) r.push(bad + ' maker reading' + (bad > 1 ? 's' : '') + ' failed on the car');
   if (e.review_note) r.push('note from the lookup');
   if (!r.length) r.push('not checked yet');
-  return r;
+  return [...tag, ...r];
 }
 function renderReview() {
   const box = $('carReview'); if (!box) return;
@@ -3059,13 +3062,31 @@ const SPEC_FIELDS = [
   ['power_kw', 'Power', 'kW'], ['torque_nm', 'Torque', 'Nm'], ['coolant_hot_c', 'Coolant hot', '°C'], ['coolant_too_hot_c', 'Coolant too hot', '°C'], ['oil_hot_c', 'Oil hot', '°C'], ['oil_too_hot_c', 'Oil too hot', '°C'],
   ['intake_hot_c', 'Intake air hot (under load)', '°C'], ['boost_max_kpa', 'Factory peak boost', 'kPa'], ['boost_min_full_load_kpa', 'Least boost at full load', 'kPa'],
 ];
+/* Electric and hybrid cars: recognised from the spec, the fingerprint or the driver. EV features are under development. */
+function powerOf(c) {
+  const d = (c && c.details) || {}, e = d.engine || {};
+  return e.powertrain || (e.fuel === 'electric' ? 'electric' : null) || d.powertrain || (d.fingerprint && d.fingerprint.power) || null;
+}
+const isElectric = () => !!(CAR && powerOf(CAR) === 'electric') || P.fuel === 'electric';
+const _findAlertsAll = findAlerts;
+findAlerts = () => {   // an electric car: only the rules that don't assume an engine
+  const a = _findAlertsAll();
+  return isElectric() ? a.filter(x => /^Fault code|^Harsh braking|^Hard acceleration/.test(x.title) || (P.maker || []).some(m => x.title.startsWith(m.name))) : a;
+};
+function evBanner(c) {
+  const p = powerOf(c);
+  if (p === 'electric') return '<div class="evb"><b>Electric car.</b> Battery, charging and efficiency features are under development. For now you see speed and the standard readings this car reports; engine warnings are switched off.' +
+    (c.details && c.details.ev && c.details.ev.no_standard_data ? ' This car gave no standard data when connected, so nothing could be recorded yet.' : '') + '</div>';
+  if (p === 'hybrid' || p === 'plug-in hybrid') return '<div class="evb"><b>' + (p === 'hybrid' ? 'Hybrid' : 'Plug-in hybrid') + '.</b> Engine readings and warnings work as usual; hybrid battery features are under development.</div>';
+  return '';
+}
 function renderSpec() {
   const box = $('carSpec'); if (!box) return;
   if (!CAR) { box.innerHTML = ''; return; }
   if (STORE.kind !== 'server') { box.innerHTML = '<div class="hint">Sign in to have this car’s specs looked up.</div>'; return; }
-  const e = specOf(CAR), d = CAR.details || {}, why = reviewReasons(CAR);
+  const e = specOf(CAR), d = CAR.details || {}, why = reviewReasons(CAR), evb = evBanner(CAR);
   if (!specV2(e)) {
-    box.innerHTML = '<div class="hint">' + escH(why[0][0].toUpperCase() + why[0].slice(1)) + (SPEC.busy === CAR.id ? ' This takes about a minute.' : '') + '</div>' +
+    box.innerHTML = evb + '<div class="hint">' + escH(why[why.length - 1][0].toUpperCase() + why[why.length - 1].slice(1)) + (SPEC.busy === CAR.id ? ' This takes about a minute.' : '') + '</div>' +
       (SPEC.busy === CAR.id ? '' : '<div class="btns"><button class="sm" id="specLook">Look up specs now</button></div>');
     const b = $('specLook'); if (b) b.onclick = () => lookupNow(CAR.id, true);
     return;
@@ -3076,7 +3097,7 @@ function renderSpec() {
   const wp = (e.weak_points || []).map(w => '<li><b>' + escH(w.title) + '</b>: ' + escH(w.detail) + '</li>').join('');
   const nd = Object.keys(e.dtc_meanings || {}).length;
   const src = (e.sources || []).slice(0, 8).map(u => { let h = u; try { h = new URL(u).hostname.replace(/^www\./, ''); } catch {} return '<a href="' + escH(u) + '" target="_blank" rel="noopener" style="color:var(--series-1)">' + escH(h) + '</a>'; }).join(' · ');
-  box.innerHTML =
+  box.innerHTML = evb +
     '<div>Specs' + (e.confidence ? '<span class="conf ' + escH(e.confidence) + '">' + escH(e.confidence) + ' confidence</span>' : '') +
       (e.edited ? ' <span class="hint">· edited by ' + escH(e.edited.by || 'the team') + '</span>' : '') + (e.reviewed ? ' <span class="hint">· checked by ' + escH(e.reviewed.by || 'the team') + '</span>' : '') + '</div>' +
     (e.alternatives && e.confidence !== 'high' ? '<div class="hint">Could also be: ' + escH(e.alternatives) + '</div>' : '') +
@@ -3089,15 +3110,15 @@ function renderSpec() {
     '<div class="btns"><button class="sm" id="specEditBtn">' + (SPEC.editing ? 'Cancel' : 'Edit limits') + '</button>' +
       (SPEC.busy === CAR.id ? '<span class="hint">Looking up…</span>' : '<button class="sm" id="specLook" title="Look the specs up again (replaces anything edited by hand)">Look up again</button>') +
       (why.length ? '<button class="sm primary" id="specOk" title="Remove it from Cars to check">Mark checked</button>' : '') + '</div>' +
-    (SPEC.editing ? '<div id="specEdit">' + SPEC_FIELDS.map(([k, l, u]) => '<label for="se_' + k + '">' + l + ' <span class="hint">' + u + '</span></label><input id="se_' + k + '" type="number" value="' + (e[k] ?? '') + '">').join('') +
+    (SPEC.editing ? '<div id="specEdit">' + SPEC_FIELDS.filter(([k]) => !isElectric() || /^(coolant|power_kw|torque_nm)/.test(k)).map(([k, l, u]) => '<label for="se_' + k + '">' + l + ' <span class="hint">' + u + '</span></label><input id="se_' + k + '" type="number" value="' + (e[k] ?? '') + '">').join('') +
       '<label for="se_aspiration">Aspiration</label><select id="se_aspiration">' + ['natural', 'turbo', 'supercharged'].map(a => '<option' + (e.aspiration === a ? ' selected' : '') + '>' + a + '</option>').join('') + '</select>' +
-      '<label for="se_fuel">Fuel</label><select id="se_fuel">' + ['petrol', 'diesel'].map(a => '<option' + (e.fuel === a ? ' selected' : '') + '>' + a + '</option>').join('') + '</select>' +
+      '<label for="se_fuel">Fuel</label><select id="se_fuel">' + ['petrol', 'diesel', 'electric'].map(a => '<option' + (e.fuel === a ? ' selected' : '') + '>' + a + '</option>').join('') + '</select>' +
       '<span></span><button class="sm primary" id="specSave">Save</button></div>' : '');
   $('specEditBtn').onclick = () => { SPEC.editing = !SPEC.editing; renderSpec(); };
   const lk = $('specLook'); if (lk) lk.onclick = () => { if (!e.edited || confirm('Look the specs up again? This replaces the limits edited by hand.')) lookupNow(CAR.id, true); };
   const ok = $('specOk'); if (ok) ok.onclick = () => saveSpec(CAR.id, x => ({ ...x, reviewed: { by: USER.email, at: new Date().toISOString() } }));
   const sv = $('specSave'); if (sv) sv.onclick = () => {
-    const ch = {}; for (const [k] of SPEC_FIELDS) { const v = $('se_' + k).value; ch[k] = v === '' ? null : +v; }
+    const ch = {}; for (const [k] of SPEC_FIELDS) { const el = $('se_' + k); if (!el) continue; const v = el.value; ch[k] = v === '' ? null : +v; }
     ch.aspiration = $('se_aspiration').value; ch.fuel = $('se_fuel').value;
     SPEC.editing = false;
     saveSpec(CAR.id, x => ({ ...x, ...ch, edited: { by: USER.email, at: new Date().toISOString() } }));
