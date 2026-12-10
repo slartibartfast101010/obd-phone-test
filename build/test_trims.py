@@ -23,7 +23,7 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.route('**/*supabase.co/**', lambda r: r.abort())
         await pg.goto('file:///home/claude/obd-phone-test/analysis.html'); await pg.wait_for_timeout(2000)
-        out = await pg.evaluate('''(text) => { openText(text, 'v6.csv'); rpSeek(160); renderTiles();
+        out = await pg.evaluate('''(text) => { setProfile('petrol', true); openText(text, 'v6.csv'); rpSeek(160); renderTiles();
           return { alerts: RP.alerts.map(a => a.title + ' | ' + a.detail), tile: document.getElementById('tiles').innerText.replace(/\\n/g, ' ').match(/Fuel trim.{0,60}/)[0] }; }''', drive())
-        print(json.dumps(out, indent=1, ensure_ascii=False)); print('errors', errs); await b.close()
+        await pg.screenshot(path='/home/claude/work/rev_unknown.png', clip={'x':0,'y':0,'width':1150,'height':420}); print(json.dumps(out, indent=1, ensure_ascii=False)); print('errors', errs); await b.close()
 asyncio.run(main())
