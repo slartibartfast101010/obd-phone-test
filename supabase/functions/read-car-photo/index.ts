@@ -26,7 +26,7 @@ Reply with one JSON object and nothing else, with these keys:
 "registration_state": the Australian state or territory if the plate shows it (e.g. "QLD"), else null,
 "make": the manufacturer if visible or implied by the VIN, else null,
 "model": the model, from the plate, badges or the car's shape (e.g. "A4 Cabriolet", "Impreza", "Sprinter"), else null,
-"model_year": the model year if printed or reliably implied by the VIN, else null,
+"model_year": the model year if printed (or from the build or compliance date), else null. Don't take it from the VIN's 10th character unless the VIN is a North American one: cars built in Japan for Australia (VINs starting with J, e.g. JF1GG9KW4LG... is a 2006 Subaru, not 2020) don't code the year there,
 "build_date": a build or manufacture date if printed (e.g. "06/2008"), else null,
 "body": the body style if a car is visible (e.g. "convertible", "sedan", "wagon", "van"), else null,
 "colour": the paint colour in plain words if a car is visible, else null,
@@ -83,7 +83,8 @@ The facts below can include: photo facts (VIN plate, badges, engine and gearbox 
 Work out the exact engine and gearbox this car most likely has. The engine number usually starts with the exact engine variant (e.g. "EJ201" in "EJ201GWTAE" is the SOHC version, not the EJ204 or EJ205): use the full variant. Use web search when you are not sure of a figure or of which engine the car has; prefer the maker's own figures and specialist sources.
 Then reply with one JSON object and nothing else, with these keys:
 "name": e.g. "Audi A4 · 1.8T BFB", "short": e.g. "Audi A4 1.8T",
-"make", "model", "model_year": number or null,
+"make", "model", "model_year": number or null: the model year, or your best estimate from the build date, chassis code, engine number and gearbox code (e.g. a GG-series Impreza with an EJ204 is 2005 to 2007: give the most likely year). The VIN's 10th character is the model year only in North American VINs; cars built in Japan for Australia (VINs starting with J) don't code it there, so ignore it for them, and treat a model_year in the facts that matches it as unreliable,
+"model_years": the range of model years this engine and body were sold in, e.g. "2005-2007", or null,
 "engine": plain description, e.g. "1.8 L turbo petrol, 4 cylinders", "engine_code": string or null,
 "powertrain": "combustion", "hybrid", "plug-in hybrid" or "electric",
 "fuel": "petrol", "diesel" or "electric" (for an electric car leave every engine figure below null), "displacement_l": number, "cylinders": number, "aspiration": "turbo", "supercharged" or "natural",
@@ -142,6 +143,13 @@ async function buildSpec(key: string, facts: Record<string, unknown>) {
   return { spec, db };
 }
 
+/* R52: a model year that matches position 10 of a Japan-built VIN (which doesn't code the year there) came from a misreading */
+const YEAR_CH = "ABCDEFGHJKLMNPRSTVWXY123456789";
+function yearFromVinOnly(vin: unknown, year: number): boolean {
+  if (typeof vin !== "string" || vin.length !== 17 || vin[0] !== "J") return false;
+  const i = YEAR_CH.indexOf(vin[9]); return i >= 0 && (year === 2010 + i || year === 1980 + i);
+}
+
 /* A signed-in user's client: reads and writes only what that user may (row-level security). */
 function userClient(req: Request) {
   return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "", {
@@ -176,7 +184,7 @@ async function carMode(req: Request, key: string, carId: string, force: boolean)
   const patch: Record<string, unknown> = { details: nd, profile: "car:" + carId };
   if (now && !now.make && spec.make) patch.make = String(spec.make).slice(0, 60);
   if (now && !now.model && spec.model) patch.model = String(spec.model).slice(0, 80);
-  if (now && !now.model_year && Number.isInteger(spec.model_year)) patch.model_year = spec.model_year;
+  if (now && Number.isInteger(spec.model_year) && (!now.model_year || yearFromVinOnly(car.vin, now.model_year))) patch.model_year = spec.model_year;
   const u = await sb.from("cars").update(patch).eq("id", carId);
   if (u.error) return json({ error: "Couldn't save the spec: " + u.error.message }, 500);
   return json({ engine: spec, vin_database: b.db });
