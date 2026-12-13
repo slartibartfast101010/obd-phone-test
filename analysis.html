@@ -265,7 +265,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R54, 13 Dec 2026">R54</span>
+  <span class="rel" id="rel" title="Release R55, 13 Dec 2026">R55</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -382,7 +382,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R54</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R55</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div class="nav">
@@ -3006,6 +3006,11 @@ let STORE = LocalStore, CARS = [], FLEETS = [];
 function deskMsg(text, bad) { const m = $('deskMsg'); m.textContent = text || ''; m.style.color = bad ? '#FFB86B' : ''; m.classList.toggle('hidden', !text); }
 
 /* One drive's figures for the archive and the trends. */
+/* What a drive's alerts were judged with: release, the car's parameter version, the alert knowledge base (hashed) */
+function judgeStamp() {
+  const kb = kbStamp(); let h = 0; for (let i = 0; i < kb.length; i++) h = (h * 31 + kb.charCodeAt(i)) | 0;
+  return [($('rel') && $('rel').textContent) || '', 'p' + ((typeof P !== 'undefined' && P && P.paramsVersion) || 0), 'k' + (h >>> 0).toString(36)].join('·');
+}
 function driveSummary() {
   const H = RP.H, sec = p => (p[0] - RP.base) / 1000;
   const integ = (pts, f) => { let sum = 0; for (let i = 1; i < pts.length; i++) sum += f(pts[i - 1][1]) * Math.min(5, (pts[i][0] - pts[i - 1][0]) / 1000); return sum; };
@@ -3023,7 +3028,7 @@ function driveSummary() {
     coolMax: cool.length ? Math.max(...cool.map(p => p[1])) : null, coolStart: cool.length ? cool[0][1] : null, warmup: warm,
     ltft: mean((H.ltft || []).map(p => p[1])), charge: median((H.battery || []).filter(p => running(p[0])).map(p => p[1])),
     fuelCut: (RP.cum && RP.cum.length) ? RP.cum[RP.cum.length - 1][1] : 0,
-    alerts: RP.alerts.filter(a => !/^No data/.test(a.title)).length,
+    alerts: RP.alerts.filter(a => !/^No data/.test(a.title)).length, judged: judgeStamp(),
     regens: RP.regens || 0, fuelStart: (H.fuel || []).length ? H.fuel[0][1] : null, fuelEnd: (H.fuel || []).length ? H.fuel[H.fuel.length - 1][1] : null,
     idle: (() => { const r = (H.rpm || []).filter(p => p[1] > 400); if (r.length < 10) return null; const i = r.filter(p => (at2(H.speed || [], p[0]) ?? 1) === 0).length; return Math.round(i / r.length * 100); })(),
   };
@@ -3045,7 +3050,7 @@ async function openDrive(id) {
   if (openText(text, d.name)) {
     RP.driveId = id;
     // also refresh a streamed drive's summary when it has grown since (it may have been opened while still recording)
-    if (!d.summary || d.summary.v !== 2 || (d.kind === 'stream' && Math.abs((d.summary.dur || 0) - RP.dur) > 5)) { try { d.summary = { ...driveSummary(), v: 2 }; await STORE.updateDrive(d, { summary: d.summary }); } catch {} }
+    if (!d.summary || d.summary.v !== 2 || d.summary.judged !== judgeStamp() || (d.kind === 'stream' && Math.abs((d.summary.dur || 0) - RP.dur) > 5)) { try { d.summary = { ...driveSummary(), v: 2 }; await STORE.updateDrive(d, { summary: d.summary }); } catch {} }
     renderDrives();
   }
 }
@@ -3066,7 +3071,8 @@ async function renderDrives() {
     return `<div class="dr${d.id === RP.driveId ? ' cur' : ''}${d.archived ? ' arch' : ''}" data-id="${d.id}" title="${fmtDate(d.t0)}${d.archived ? ' · archived' : ''}${d.kind === 'raw log' ? '' : d.kind === 'stream' ? ' · streamed from the phone' : ' · values only'}">
       <span class="t">${fmtShort(d.t0)}</span>
       <span class="m">${s.v ? mmss(s.dur || 0) + ' · ' + (s.dist || 0).toFixed(1) + ' km' + (s.econ != null ? ' · ' + s.econ.toFixed(1) + ' L/100' : '') : (d.kind === 'stream' ? 'streamed · open to analyse' : '')}${d.archived ? ' · archived' : ''}</span>
-      <span class="m">${s.alerts ? '<span class="al-n">' + s.alerts + ' !</span>' : ''}</span>
+      <span class="m">${s.alerts ? (s.judged === judgeStamp() ? '<span class="al-n">' + s.alerts + ' !</span>'
+        : '<span class="al-n" style="opacity:.45" title="Counted with ' + escH(s.judged || 'an older release') + '. The release, the car\u2019s parameters or the alert rules have changed since: open the drive to recount.">' + s.alerts + ' ?</span>') : ''}</span>
     </div>`;
   }).join('');
   const cur = box.querySelector('.dr.cur'); if (cur) cur.scrollIntoView({ block: 'nearest' });
