@@ -62,7 +62,7 @@ input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(31,111,235,0
         fill="none" stroke="url(#z)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     </svg>
   </div>
-  <div class="foot">Prototype · © 2026 Two Farms Liquid Technology Collaboration · R57</div>
+  <div class="foot">Prototype · © 2026 Two Farms Liquid Technology Collaboration · R58</div>
 </section>
 
 <section class="form">
@@ -81,7 +81,7 @@ input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(31,111,235,0
     </form>
     </div>
       <div class="msg" id="msg"></div>
-    <div class="note" id="note">Forgotten your password? Ask a Twofarms administrator to reset it for now.<br>New team members: create an account, then ask an administrator to add you to the Twofarms fleet so you can see its cars.</div>
+    <div class="note" id="note">Forgotten your password? Ask a Twofarms administrator to reset it for now.</div>
   </div>
 </section>
 
@@ -109,7 +109,7 @@ function setMode(m) {
   mode = m;
   $('tIn').classList.toggle('on', m === 'in'); $('tNew').classList.toggle('on', m === 'new');
   $('title').textContent = m === 'in' ? 'Welcome back' : 'Create your account';
-  $('lead').textContent = m === 'in' ? 'Sign in to see your cars and drives.' : 'Use your work email. An administrator then adds you to the Twofarms fleet.';
+  $('lead').textContent = m === 'in' ? 'Sign in to see your cars and drives.' : 'Create your account, then add your car from the phone app.';
   $('go').textContent = m === 'in' ? 'Sign in' : 'Create account';
   $('pass').autocomplete = m === 'in' ? 'current-password' : 'new-password';
   $('pass2Wrap').classList.toggle('hidden', m === 'in'); $('pass2').required = m === 'new';
