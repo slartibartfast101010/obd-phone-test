@@ -10,7 +10,7 @@ window.fakeSB = function (tables, invoke) {
           if (tbl === 'car_params') (T.car_params_history = T.car_params_history || []).push({ car_id: v.car_id, version: v.version, changed_by: v.updated_by }); }
         const out = list.map(v => JSON.parse(JSON.stringify(v))); return { data: st.one ? out[0] : out, error: null }; }
       if (st.op === 'update') { for (const r of rows()) Object.assign(r, JSON.parse(JSON.stringify(st.val))); return { data: null, error: null }; }
-      if (st.op === 'insert') { const list = Array.isArray(st.val) ? st.val : [st.val]; T[tbl] = T[tbl] || []; for (const v of list) T[tbl].push({ id: 'id' + Math.random(), ...v }); return { data: st.one ? list[0] : list, error: null }; }
+      if (st.op === 'insert') { const list = Array.isArray(st.val) ? st.val : [st.val]; T[tbl] = T[tbl] || []; const made = list.map(v => ({ id: 'id' + Math.random().toString(36).slice(2), ...JSON.parse(JSON.stringify(v)) })); T[tbl].push(...made); (T.__inserts = T.__inserts || []).push(tbl); const out = JSON.parse(JSON.stringify(made)); return { data: st.one ? out[0] : out, error: null }; }
       const r = JSON.parse(JSON.stringify(rows()));
       if (st.one) return { data: r[0] || null, error: st.strict && !r.length ? { message: 'no row' } : null };
       return { data: r, error: null };

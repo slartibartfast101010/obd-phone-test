@@ -265,7 +265,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R55, 13 Dec 2026">R55</span>
+  <span class="rel" id="rel" title="Release R56, 15 Dec 2026">R56</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -382,9 +382,14 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R55</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R56</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
+  <div id="noCarsDesk" class="hidden" style="margin:10px 0;padding:14px;border:1px solid #2E3742;border-radius:10px;background:#141A22">
+    <div style="font-size:17px;font-weight:600;margin-bottom:6px">No cars registered yet</div>
+    <div class="hint" style="margin-bottom:10px">Cars are added from the phone app: plug the OBD2 adapter into the car, turn the ignition on, then add the car there with a photo of its VIN plate and one of the car. It shows up here by itself.</div>
+    <a href="index.html" style="display:inline-block;padding:8px 14px;border-radius:8px;background:#1F6FEB;color:#fff;text-decoration:none;font-weight:600">Open the phone app</a>
+  </div>
   <div class="nav">
     <div class="carhead">
       <div id="carPhoto" title="Click to add or change the photo"><img id="carImg" alt="" class="hidden"><div id="carPh"><svg viewBox="0 0 120 50" width="96" height="40" aria-hidden="true"><path d="M8 36 Q8 30 16 28 L34 25 Q44 14 60 13 L80 13 Q92 14 100 24 L110 27 Q114 29 114 35 L114 38 L8 38 Z" fill="none" stroke="#5B6672" stroke-width="2"/><circle cx="32" cy="38" r="7" fill="#12161B" stroke="#5B6672" stroke-width="2"/><circle cx="92" cy="38" r="7" fill="#12161B" stroke="#5B6672" stroke-width="2"/></svg><div>Add photo</div></div></div>
@@ -2289,7 +2294,7 @@ function onConnected(elm, kind) {
 /* ---------- start-up ---------- */
 $('profSel').innerHTML = Object.entries(PROFILES).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
 $('profSel').onchange = e => setProfile(e.target.value);
-{ let saved = 'a4bfb'; try { saved = localStorage.getItem('obdProfile') || 'a4bfb'; } catch {} setProfile(saved, true); }
+{ let saved = 'petrol'; try { saved = localStorage.getItem('obdProfile') || 'petrol'; } catch {} setProfile(saved, true); }
 $('btnBleTop').onclick = () => connect('ble');
 $('btnBle').onclick = () => { closeMenu(); connect('ble'); };
 $('btnSerial').onclick = () => { closeMenu(); connect('serial'); };
@@ -2848,6 +2853,7 @@ function loadDrive({ ev, rec }, name, kind) {
   return true;
 }
 async function openFiles(files) {
+  if (!CAR) { $('drop').classList.add('hidden'); deskMsg('Add a car from the phone app first: drives belong to a car.', true); return; }
   files = [...files].filter(f => /\.csv$/i.test(f.name) || f.type === 'text/csv');
   if (!files.length) { $('dropMsg').textContent = 'That isn’t a CSV file.'; return; }
   files.sort((a, b) => (/raw/i.test(b.name) ? 1 : 0) - (/raw/i.test(a.name) ? 1 : 0));   // prefer the raw log
@@ -3444,6 +3450,7 @@ setInterval(async () => {
   if (STORE.kind !== 'server' || document.hidden || SPEC.busy) return;
   try {
     const rows = sbErr(await SB.from('cars').select('id, details').order('created_at'));
+    if (!CAR) { if (rows.length) await startDesk(); return; }   // the first car arrived: leave the empty state
     const stamp = d => JSON.stringify([d && d.engine && (d.engine.looked_up_at || ''), d && d.engine && d.engine.edited, d && d.engine && d.engine.reviewed, d && d.maker_tested, d && d.spec_pending, d && d.spec_error]);
     const changed = rows.filter(r => { const c = CARS.find(x => x.id === r.id); return !c || stamp(c.details) !== stamp(r.details); });
     if (rows.length !== CARS.length || changed.some(r => !CARS.find(x => x.id === r.id))) { CARS = await STORE.cars(); if (CAR) CAR = CARS.find(x => x.id === CAR.id) || CAR; await renderCar(); }
@@ -3464,13 +3471,23 @@ async function startDeskNow() {
   try {
     CARS = await STORE.cars();
     if (STORE.kind === 'server') { await loadParams(CARS); for (const c of CARS) registerCarProfile(c); }
-    if (!CARS.length) { const f = FLEETS[0]; const c = await STORE.saveCar({ name: 'Audi A4 Cabriolet 2008', profile: 'a4bfb', photo: null, fleet_id: f ? f.fleet_id : null }); c.fleet = f ? f.name : null; CARS = [c]; }
+    // signed in with no cars: say so, create nothing (cars come from the phone's set-up or from connecting to a car)
+    showNoCarsDesk(STORE.kind === 'server' && !CARS.length);
+    if (STORE.kind === 'server' && !CARS.length) { CAR = null; return; }
+    // signed out, this browser only: a local car to hold drives dropped onto the page
+    if (!CARS.length) { const c = await STORE.saveCar({ name: 'My car', profile: 'petrol', photo: null, fleet_id: null }); c.fleet = null; CARS = [c]; }
     const lv = await liveDrive();
     if (lv && CARS.some(c => c.id === lv.carId)) { LIVE.seen.add(lv.id); await useCar(lv.carId, lv.id, false); }
     else { let id = null; try { id = localStorage.getItem('deskCar-' + STORE.kind); } catch {}
       await useCar(CARS.some(c => c.id === id) ? id : CARS[0].id); }
     offerCopy(); ensureAllParams().then(specQueue);
   } catch (e) { console.error(e); deskMsg((STORE.kind === 'server' ? 'Couldn’t reach the server: ' : 'This browser won’t let the page keep drives: ') + (e.message || e), true); }
+}
+
+function showNoCarsDesk(on) {
+  $('noCarsDesk').classList.toggle('hidden', !on);
+  document.querySelector('#s3 .nav').classList.toggle('hidden', on);
+  $('aOpen').classList.toggle('hidden', on); $('carNew').classList.toggle('hidden', STORE.kind === 'server');
 }
 
 /* ---------- account: sign in to keep drives on the server ---------- */
