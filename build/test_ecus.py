@@ -70,17 +70,16 @@ async def main():
         pg.on('pageerror', lambda e: errs.append('phone pageerror ' + str(e)))
         await pg.goto('file://' + os.path.join(ROOT, 'index.html')); await pg.wait_for_timeout(1500)
         await pg.add_script_tag(content=FAKE)
-        for mode, first in (('both', 'engine'), ('both', 'gearbox'), ('first', 'gearbox'), ('addressed', 'engine')):
+        for mode, first in (('both', 'engine'), ('both', 'gearbox'), ('first', 'gearbox'), ('first', 'engine'), ('addressed', 'engine')):
             r = await pg.evaluate('''async ([mode, first]) => { const t = new FakeCan(mode, first), e = new Elm(t, () => {}); await e.init(() => {});
               const before = { ecus: e.ecus, hdr: e.hdr, supported: [...e.supported].sort() };
               if (e.hdr !== '7E0') await e.engineOnly();   // what the phone does once the car is known to have a second computer
               const o = await e.readOther('7E9');
               return { before, after: [...e.supported].sort(), hdr: e.hdr, o, last: t.sent.filter(c => c.startsWith('ATSH')).slice(-1)[0] }; }''', [mode, first])
             tag = mode + '/' + first + ' first'
-            want_ecus = ['7E8', '7E9'] if mode == 'both' else (['7E9'] if mode == 'first' else ['7E8'])
+            want_ecus = ['7E8', '7E9']   # R61: a first-reply-only adapter or a gearbox that answers only when asked: found by asking 7E1 directly
             check(tag + ': computers found ' + ','.join(want_ecus), r['before']['ecus'] == want_ecus, r['before']['ecus'])
-            if mode == 'both': check(tag + ': engine asked by its own address straight away, its readings only', r['before']['hdr'] == '7E0' and r['before']['supported'] == ENGINE, len(r['before']['supported']))
-            if mode == 'first': check(tag + ': (the problem) with only the gearbox replying, the readings were the gearbox\'s', r['before']['supported'] == GEARBOX, len(r['before']['supported']))
+            check(tag + ': engine asked by its own address straight away, its readings only', r['before']['hdr'] == '7E0' and r['before']['supported'] == ENGINE, len(r['before']['supported']))
             check(tag + ': after addressing the engine, the readings are the engine\'s', r['after'] == ENGINE and r['hdr'] == '7E0', len(r['after']))
             check(tag + ': gearbox read by its address: P0730 stored, light off', r['o'].get('stored') == ['P0730'] and r['o'].get('mil') is False and r['o'].get('pending') == [], r['o'])
             check(tag + ': back to the engine afterwards', r['last'] == 'ATSH7E0', r['last'])
