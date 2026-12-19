@@ -265,7 +265,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R58, 15 Dec 2026">R58</span>
+  <span class="rel" id="rel" title="Release R59, 19 Dec 2026">R59</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -382,7 +382,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R58</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R59</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div id="noCarsDesk" class="hidden" style="margin:10px 0;padding:14px;border:1px solid #2E3742;border-radius:10px;background:#141A22">
@@ -710,6 +710,9 @@ function dtcFrom(b0, b1) {
 /* A mode 03/07/0A reply after its 43/47/4A byte. CAN starts with a count byte (count + 2 bytes per code: an odd number of
    bytes); K-line and J1850 replies are always 6 bytes, 3 codes, no count. Judged from the reply itself, not the protocol
    reported: an adapter still searching can say CAN (A6) before settling on KWP (A5). */
+/* Computers on 11-bit CAN, by reply address. 7E9 is the gearbox on most cars (the Sprinter's 7G-Tronic). */
+const ECU_NAMES = { '7E8': 'engine', '7E9': 'gearbox', '7EA': 'computer 3' };
+const ecuName = rx => ECU_NAMES[rx] || 'computer ' + rx;
 function dtcBytes(f) { return (f.length / 2) % 2 === 1 ? f.slice(2) : f; }
 
 /* Mode 06 (CAN): monitor IDs, and unit/scaling IDs for the test values. */
@@ -2358,6 +2361,8 @@ const SSM_KEYS = { 0x07: ['load', v => v * 100 / 255], 0x08: ['coolant', v => v 
 const SSM_PAIRS = { 0x0F: [0x0E, 'rpm', (h, l) => (h * 256 + l) / 4], 0x14: [0x13, 'maf', (h, l) => (h * 256 + l) / 100] };
 function fromRaw(rows) {
   const ev = [], rec = [], ssmLast = {};
+  let hdr = '', heads = false;   // R59: which computer the requests go to (ATSH), and whether replies carry their address (ATH1)
+  const other = () => /^7E[1-7]$/.test(hdr);   // a computer other than the engine, asked directly
   const ssmPut = (t, a, b, out) => {
     ssmLast[a] = [t, b];
     if (SSM_KEYS[a]) { const [k, f] = SSM_KEYS[a]; out.push([k, f(b)]); }
@@ -2366,7 +2371,19 @@ function fromRaw(rows) {
   for (const [time, cmd, resp] of rows) {
     const t = Date.parse(time); if (!isFinite(t)) continue;
     const c = (cmd || '').trim().toUpperCase(); let dec = '';
-    if (/^05A800[0-9A-F]{6}$/.test(c) || /^06A0000000[0-9A-F]{4}$/.test(c)) {
+    if (c === 'ATZ' || c === 'ATD' || c === 'ATWS') { hdr = ''; heads = false; }
+    else if (c.startsWith('ATSH')) hdr = c.slice(4);
+    else if (c === 'ATH1') heads = true; else if (c === 'ATH0') heads = false;
+    const ecu = other() ? (parseInt(hdr, 16) + 8).toString(16).toUpperCase() : '';
+    if (heads && c === '0100') {   // which computers answered (reply addresses)
+      const ids = [...new Set(String(resp || '').split('|').map(l => (l.replace(/\s/g, '').toUpperCase().match(/^(7E[8-F])(?:0[1-7])?4100/) || [])[1]).filter(Boolean))].sort();
+      if (ids.length) dec = 'Computers answering: ' + ids.map(x => ecuName(x) + ' (' + x + ')').join(', ');
+    }
+    else if (ecu && !/^2[12]/.test(c)) {   // another computer's replies (maker readings from the spec carry their own address): never engine readings; its status is noted
+      const m = c === '0101' && String(resp || '').replace(/\s/g, '').toUpperCase().match(/4101([0-9A-F]{2})/);
+      if (m) { const a = parseInt(m[1], 16); dec = ecuName(ecu) + ': warning light ' + (a & 0x80 ? 'on' : 'off') + ', ' + (a & 0x7f) + ' code' + ((a & 0x7f) === 1 ? '' : 's'); }
+    }
+    else if (/^05A800[0-9A-F]{6}$/.test(c) || /^06A0000000[0-9A-F]{4}$/.test(c)) {
       const d = ssmReplyA(resp), out = [];
       if (d && d[0] === 0xE8 && c[2] === 'A' && c[3] === '8') ssmPut(t, parseInt(c.slice(6, 12), 16), d[1], out);
       else if (d && d[0] === 0xE0) { const a0 = parseInt(c.slice(6, 12), 16); for (let i = 1; i < d.length; i++) ssmPut(t, a0 + i - 1, d[i], out); }
@@ -2388,7 +2405,7 @@ function fromRaw(rows) {
         break;
       }
     }
-    rec.push({ t, a: cmd || '', b: resp || '', c: dec });
+    rec.push({ t, a: cmd || '', b: resp || '', c: dec, e: ecu });
   }
   return { ev, rec };
 }
@@ -2795,10 +2812,10 @@ function findAlerts() {
         f = dtcBytes(f);
         for (let i = 0; i + 4 <= f.length; i += 4) { const c = dtcFrom(parseInt(f.slice(i, i + 2), 16), parseInt(f.slice(i + 2, i + 4), 16)); if (c && !codes.includes(c)) codes.push(c); }
       }
-      const kind = { '03': 'stored', '07': 'pending', '0A': 'permanent' }[m];
+      const kind = { '03': 'stored', '07': 'pending', '0A': 'permanent' }[m], from = r.e ? ', ' + ecuName(r.e) : '';
       for (const c of codes) {
-        if (seenCodes.has(kind + c)) continue; seenCodes.add(kind + c);
-        push({ a: r.s, b: r.s, c: kind === 'pending' ? C.yellow : C.red, title: 'Fault code ' + c + ' (' + kind + ')', detail: (DTC_TEXT[c] || (P.dtc && P.dtc[c] ? P.dtc[c] + ' (maker code)' : 'not in our code list')) + ', read when connecting · <a href="https://www.google.com/search?q=' + c + '+fault+code" target="_blank" rel="noopener" style="color:var(--series-1)">look up</a>' });
+        if (seenCodes.has(kind + c + from)) continue; seenCodes.add(kind + c + from);
+        push({ a: r.s, b: r.s, c: kind === 'pending' ? C.yellow : C.red, title: 'Fault code ' + c + ' (' + kind + from + ')', detail: (DTC_TEXT[c] || (P.dtc && P.dtc[c] ? P.dtc[c] + ' (maker code)' : 'not in our code list')) + ', read when connecting · <a href="https://www.google.com/search?q=' + c + '+fault+code" target="_blank" rel="noopener" style="color:var(--series-1)">look up</a>' });
       }
     }
   }
