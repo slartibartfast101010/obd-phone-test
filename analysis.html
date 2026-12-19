@@ -265,7 +265,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R64, 19 Dec 2026">R64</span>
+  <span class="rel" id="rel" title="Release R65, 19 Dec 2026">R65</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -382,7 +382,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R64</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R65</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div id="noCarsDesk" class="hidden" style="margin:10px 0;padding:14px;border:1px solid #2E3742;border-radius:10px;background:#141A22">
@@ -2033,7 +2033,7 @@ function coolZones() { return { low: 70, high: P.cool.hot, warn: P.cool.tooHot }
 function powerZones() { const r = P.powerKw || 100; return { low: r * 0.2, high: r * 0.5, warn: r * 0.8 }; }
 function zoneIn(v, Z) { return v >= Z.warn ? C.red : v >= Z.high ? C.yellow : v >= Z.low ? C.green : C.blue; }
 function zoneGrad(g, Y, top, bottom, Z, a) {
-  const gr = g.createLinearGradient(0, top, 0, bottom), H = bottom - top, f = v => Math.max(0, Math.min(1, (Y(v) - top) / H)), col = c => a == null ? c : c + a;
+  const gr = g.createLinearGradient(0, top, 0, bottom), H = bottom - top, f = v => { const x = (Y(v) - top) / H; return Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0; }, col = c => a == null ? c : c + a;
   [[0, C.red], [f(Z.warn), C.red], [f(Z.warn), C.yellow], [f(Z.high), C.yellow], [f(Z.high), C.green], [f(Z.low), C.green], [f(Z.low), C.blue], [1, C.blue]]
     .forEach(([o, c]) => gr.addColorStop(o, col(c)));
   return gr;
