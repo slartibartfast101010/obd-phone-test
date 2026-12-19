@@ -265,7 +265,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R63, 19 Dec 2026">R63</span>
+  <span class="rel" id="rel" title="Release R64, 19 Dec 2026">R64</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -382,7 +382,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R63</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R64</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div id="noCarsDesk" class="hidden" style="margin:10px 0;padding:14px;border:1px solid #2E3742;border-radius:10px;background:#141A22">
@@ -2361,8 +2361,8 @@ const SSM_KEYS = { 0x07: ['load', v => v * 100 / 255], 0x08: ['coolant', v => v 
 const SSM_PAIRS = { 0x0F: [0x0E, 'rpm', (h, l) => (h * 256 + l) / 4], 0x14: [0x13, 'maf', (h, l) => (h * 256 + l) / 100] };
 function fromRaw(rows) {
   const ev = [], rec = [], ssmLast = {};
-  let hdr = '', heads = false;   // R59: which computer the requests go to (ATSH), and whether replies carry their address (ATH1)
-  const other = () => /^7E[1-7]$/.test(hdr);   // a computer other than the engine, asked directly
+  let hdr = '', heads = false, cra = '';   // R59: which computer the requests go to (ATSH), and whether replies carry their address (ATH1); R64: reply filter (ATCRA)
+  const other = () => /^7E[1-7]$/.test(hdr) || /^7E[9A-F]$/.test(cra);   // a computer other than the engine
   const ssmPut = (t, a, b, out) => {
     ssmLast[a] = [t, b];
     if (SSM_KEYS[a]) { const [k, f] = SSM_KEYS[a]; out.push([k, f(b)]); }
@@ -2371,10 +2371,11 @@ function fromRaw(rows) {
   for (const [time, cmd, resp] of rows) {
     const t = Date.parse(time); if (!isFinite(t)) continue;
     const c = (cmd || '').trim().toUpperCase(); let dec = '';
-    if (c === 'ATZ' || c === 'ATD' || c === 'ATWS') { hdr = ''; heads = false; }
+    if (c === 'ATZ' || c === 'ATD' || c === 'ATWS') { hdr = ''; heads = false; cra = ''; }
     else if (c.startsWith('ATSH')) hdr = c.slice(4);
+    else if (c.startsWith('ATCRA')) cra = c.slice(5);
     else if (c === 'ATH1') heads = true; else if (c === 'ATH0') heads = false;
-    const ecu = other() ? (parseInt(hdr, 16) + 8).toString(16).toUpperCase() : '';
+    const ecu = /^7E[9A-F]$/.test(cra) ? cra : /^7E[1-7]$/.test(hdr) ? (parseInt(hdr, 16) + 8).toString(16).toUpperCase() : '';
     if (heads && c === '0100') {   // which computers answered (reply addresses)
       const ids = [...new Set(String(resp || '').split('|').map(l => (l.replace(/\s/g, '').toUpperCase().match(/^(7E[8-F])(?:0[1-7])?4100/) || [])[1]).filter(Boolean))].sort();
       if (ids.length) dec = 'Computers answering: ' + ids.map(x => ecuName(x) + ' (' + x + ')').join(', ');
