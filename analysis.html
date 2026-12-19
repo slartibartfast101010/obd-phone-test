@@ -265,7 +265,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 <div id="s1">
 <div id="bar">
   <span class="car" id="carName">—</span>
-  <span class="rel" id="rel" title="Release R62, 19 Dec 2026">R62</span>
+  <span class="rel" id="rel" title="Release R63, 19 Dec 2026">R63</span>
   <span class="st"><span class="dot" id="dEng"></span><span id="tEng">Engine —</span></span>
   <span class="st"><span class="dot" id="dTemp"></span><span id="tTemp">Temp —</span></span>
   <span class="st"><span class="dot" id="dChg"></span><span id="tChg">Battery —</span></span>
@@ -382,7 +382,7 @@ button.sm { padding: 3px 10px !important; font-size: 12px !important; }
 </section>
 
 <section id="s3" class="sec">
-  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R62</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
+  <div class="hd"><b>Car</b><span id="build" style="font-size:11px;color:var(--text-4);margin-left:6px">R63</span><span class="grow"></span><button id="aOpen" class="sm primary">Add drive…</button></div>
   <div class="acct"><span class="dot" id="acctDot"></span><span id="acctWhere">…</span><span class="grow"></span><button id="acctBtn" class="sm">Sign in</button></div>
   <div id="deskMsg" class="hidden"></div>
   <div id="noCarsDesk" class="hidden" style="margin:10px 0;padding:14px;border:1px solid #2E3742;border-radius:10px;background:#141A22">
@@ -3253,9 +3253,7 @@ function reviewReasons(c) {
 }
 function renderReview() {
   const box = $('carReview'); if (box) box.classList.add('hidden');   // R62: no list; the dropdown marks the cars instead
-  const sel = $('carSel'); if (sel && STORE.kind === 'server') for (const o of sel.options) { const c = CARS.find(x => x.id === o.value); if (!c) continue;
-    const base = ((c.fleet ? c.fleet + ' · ' : '') + c.name), r = reviewReasons(c); o.textContent = base + (r.length ? ' · check specs' : ''); o.title = r.join(' · '); }
-  return;
+  return;   // R63: which cars need checking is for agents (database view ops_spec_review), not shown to users
   if (STORE.kind !== 'server') { box.classList.add('hidden'); return; }
   const list = CARS.map(c => [c, reviewReasons(c)]).filter(([, r]) => r.length);
   box.classList.toggle('hidden', !list.length); if (!list.length) return;
@@ -3401,10 +3399,7 @@ function renderSpec() {
   const nd = Object.keys(e.dtc_meanings || {}).length;
   const src = (e.sources || []).slice(0, 8).map(u => { let h = u; try { h = new URL(u).hostname.replace(/^www\./, ''); } catch {} return '<a href="' + escH(u) + '" target="_blank" rel="noopener" style="color:var(--series-1)">' + escH(h) + '</a>'; }).join(' · ');
   box.innerHTML = evb +
-    '<div>Specs' + (e.confidence ? '<span class="conf ' + escH(e.confidence) + '">' + escH(e.confidence) + ' confidence</span>' : '') +
-      (e.edited ? ' <span class="hint">· edited by ' + escH(e.edited.by || 'the team') + '</span>' : '') + (e.reviewed ? ' <span class="hint">· checked by ' + escH(e.reviewed.by || 'the team') + '</span>' : '') + '</div>' +
-    (e.alternatives && e.confidence !== 'high' ? '<div class="hint">Could also be: ' + escH(e.alternatives) + '</div>' : '') +
-    (e.review_note ? '<div class="note">' + escH(e.review_note) + '</div>' : '') +
+    '<div>Specs' + (e.edited ? ' <span class="hint">· edited by ' + escH(e.edited.by || 'the team') + '</span>' : '') + '</div>' +
     ((e.needs || []).includes('vin_photo') ? '<div class="note">A photo of the VIN plate (phone: ☰ → Cars → set up) would pin this car down.</div>' : '') +
     (wp ? '<details><summary>Known weak points (' + (e.weak_points || []).length + ')</summary><ul>' + wp + '</ul></details>' : '') +
     (mk ? '<details><summary>Maker-specific readings (' + makerReadings(e.maker_readings).length + ')</summary><ul>' + mk + '</ul></details>' : '') +
@@ -3412,7 +3407,7 @@ function renderSpec() {
     (src ? '<div class="hint" style="margin-top:4px">Sources: ' + src + '</div>' : '') +
     '<div class="btns">' +
       (SPEC.busy === CAR.id ? '<span class="hint">Looking up…</span>' : '<button class="sm" id="specLook" title="Look the specs up again (replaces anything edited by hand)">Look up again</button>') +
-      (why.length ? '<button class="sm primary" id="specOk" title="The specs are right: stop marking this car in the list">Mark checked</button>' : '') + '</div>' +
+      '</div>' +
     (SPEC.editing ? '<div id="specEdit">' + SPEC_FIELDS.filter(([k]) => !isElectric() || /^(coolant|power_kw|torque_nm)/.test(k)).map(([k, l, u]) => '<label for="se_' + k + '">' + l + ' <span class="hint">' + u + '</span></label><input id="se_' + k + '" type="number" value="' + (e[k] ?? '') + '">').join('') +
       '<label for="se_aspiration">Aspiration</label><select id="se_aspiration">' + ['natural', 'turbo', 'supercharged'].map(a => '<option' + (e.aspiration === a ? ' selected' : '') + '>' + a + '</option>').join('') + '</select>' +
       '<label for="se_fuel">Fuel</label><select id="se_fuel">' + ['petrol', 'diesel', 'electric'].map(a => '<option' + (e.fuel === a ? ' selected' : '') + '>' + a + '</option>').join('') + '</select>' +
